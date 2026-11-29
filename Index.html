@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<base target="_blank">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0079C1;color:#10324A}
+button{font:inherit;cursor:pointer}
+input,textarea,select{font:inherit}
+input:focus,textarea:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid #FFC94D;outline-offset:2px}
+header{background:#0067A8;padding:14px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.marca{display:flex;gap:12px;align-items:center}
+.selo-oab{background:#fff;color:#0067A8;font-weight:800;font-size:14px;padding:6px 10px;border-radius:6px}
+.titulo{color:#fff;font-weight:700;font-size:20px;line-height:1.2}
+.sub{color:#E3F1FA;font-size:13px}
+.nav a{display:inline-block;background:#fff;color:#10324A;text-decoration:none;border-radius:8px;padding:12px 18px;font-weight:600}
+main{max-width:1120px;margin:0 auto;padding:28px 24px 40px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.cartao{background:#fff;border-radius:14px;padding:24px}
+#form{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:18px}
+#lista{flex:999 1 460px;min-width:0;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:26px;line-height:1.2}
+h2{margin:0;color:#fff;font-size:20px}
+.apoio{margin:0;font-size:14px;color:#40596B}
+label,.rotulo{font-weight:600;font-size:15px;display:block;margin-bottom:8px}
+.campo{border:2px solid #9DB4C4;border-radius:10px;padding:12px 14px;font-size:16px;width:100%;background:#fff}
+#inscricao{font-size:20px;min-height:52px}
+.tipos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tipo{text-align:left;border-radius:12px;padding:16px;min-height:76px;background:#fff;color:#10324A;border:2px solid #9DB4C4}
+.tipo[aria-pressed="true"]{background:#0067A8;color:#fff;border-color:#0067A8}
+.tipo b{display:block;font-size:17px}.tipo span{display:block;font-size:13px;margin-top:4px}
+.principal{background:#0067A8;color:#fff;border:0;border-radius:10px;padding:16px;font-size:18px;font-weight:700;min-height:56px}
+.principal[disabled]{background:#7FA9C4;cursor:wait}
+.botao{background:#E6F1F8;color:#10324A;border:0;border-radius:8px;padding:12px 16px;font-weight:600;min-height:44px;text-decoration:none;display:inline-block}
+.botao.forte{background:#0067A8;color:#fff;font-weight:700}
+.aviso{margin:0;font-size:14px;border-radius:8px;padding:12px 14px}
+.erro{background:#FDE3E0;color:#6B1B12}.ok{background:#D8F0DF;color:#12492B}.espera{background:#FFF4D6;color:#5C4300}
+.pedido{display:flex;flex-direction:column;gap:14px}
+.topo{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between}
+.quem{font-weight:700;font-size:17px}
+.selo{font-size:13px;font-weight:700;padding:6px 10px;border-radius:999px}
+.etapas{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.etapas li{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#40596B}
+.etapas i{height:8px;border-radius:4px;background:#D5E0E8;display:block}
+.etapas li.feita{color:#10324A;font-weight:600}.etapas li.feita i{background:#0067A8}
+.etapas li.parada i{background:#E0A100}
+.etapas li.dispensada{color:#6B7F8E;font-style:italic}.etapas li.dispensada i{background:repeating-linear-gradient(90deg,#9DB4C4 0 6px,#fff 6px 10px)}
+.agora{margin:0;padding:10px 12px;border-radius:10px;background:#E6F1F8;color:#10324A;font-size:15px}
+.agora b{font-weight:700}
+.acoes{display:flex;flex-wrap:wrap;gap:10px}
+.texto{width:100%;min-height:260px;border:2px solid #9DB4C4;border-radius:10px;padding:12px;font-size:14px;font-family:ui-monospace,Consolas,monospace;white-space:pre-wrap}
+.meta{font-size:13px;color:#40596B}
+.escopos{display:flex;flex-direction:column;gap:8px;border:0;margin:0;padding:0}
+.escopos label{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:0;padding:10px 12px;border:2px solid #D5E0E8;border-radius:10px;cursor:pointer}
+.escopos input{width:20px;height:20px;margin-top:1px;flex:none}
+.escopos small{display:block;color:#40596B;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;font-weight:600;padding:4px 8px;border-radius:999px;background:#E6F1F8;color:#10324A}
+.opcao{display:flex;gap:10px;align-items:flex-start;padding:12px;border:2px solid #D5E0E8;border-radius:10px;margin:0 0 8px;font-weight:500;cursor:pointer}
+.opcao input{width:20px;height:20px;margin-top:2px;flex:none}
+.opcao b{display:block}.opcao span{display:block;font-size:13px;color:#40596B}
+.painel{display:flex;flex-direction:column;gap:10px;border-top:1px solid #D5E0E8;padding-top:12px}
+.desligado{opacity:.6;pointer-events:none}
+[hidden]{display:none !important}
+.vazio{color:#fff;font-size:15px}
+</style>
+</head>
+<body>
+<header>
+  <div class="marca"><span class="selo-oab">OAB</span><div><div class="titulo">Central de Análise</div><div class="sub">Seccional Paraíba · <span id="quem"></span></div></div></div>
+  <nav class="nav"><a id="linkGerador" href="#">Gerador de Acordos</a></nav>
+</header>
+<main>
+  <section id="form" class="cartao" aria-labelledby="tituloForm">
+    <div><h1 id="tituloForm">Pedir análise do caso</h1>
+      <p class="apoio" style="margin-top:8px">Informe a inscrição e escolha o que precisa. O cruzamento de Cadastro, Protheus, Gerador e PJe é feito para você. Inscrição com letra vai com a letra (ex.: 32436-B).</p></div>
+    <div><label for="inscricao">Inscrição na OAB/PB</label>
+      <input id="inscricao" class="campo" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="Ex.: 12345 ou 32436-B" maxlength="10"></div>
+    <div><span class="rotulo" id="rotuloTipo">O que você precisa?</span>
+      <div class="tipos" role="group" aria-labelledby="rotuloTipo">
+        <button type="button" class="tipo" data-tipo="proposta" aria-pressed="true"><b>Proposta de acordo</b><span>Valores, cartão e boleto</span></button>
+        <button type="button" class="tipo" data-tipo="peticao" aria-pressed="false"><b>Petição</b><span>Suspensão, extinção, desbloqueio ou personalizada</span></button>
+      </div></div>
+    <div id="blocoSubtipo" hidden><label for="subtipo">Qual petição?</label>
+      <select id="subtipo" class="campo">
+        <option value="suspensao">Suspensão da execução (acordo parcelado)</option>
+        <option value="extincao">Extinção da execução (acordo quitado)</option>
+        <option value="desbloqueio">Desbloqueio de valores</option>
+        <option value="personalizada">Personalizada (descreva abaixo)</option>
+      </select></div>
+    <fieldset id="blocoEscopo" class="escopos"><legend class="rotulo">O que analisar?</legend>
+      <label><input type="checkbox" name="escopo" value="executadas" checked><span>Dívidas executadas<small>Padrão: o que está nas execuções, base da proposta.</small></span></label>
+      <label><input type="checkbox" name="escopo" value="nao_executadas"><span>Dívidas não executadas<small>Só informativo: não entram na proposta (são da Tesouraria).</small></span></label>
+      <label><input type="checkbox" name="escopo" value="prescritas"><span>Dívidas prescritas<small>Levantamento para o Procurador; não vai ao advogado.</small></span></label>
+    </fieldset>
+    <div><label for="obs" id="rotuloObs">Observação <span style="font-weight:400;color:#40596B">(opcional)</span></label>
+      <textarea id="obs" class="campo" rows="3" maxlength="1000" placeholder="O que o advogado pediu, valor que ele diz estar bloqueado, forma de pagamento…"></textarea>
+      <p class="apoio" style="margin-top:6px">Não informe CPF. A inscrição basta.</p></div>
+    <p id="msgForm" class="aviso" role="status" hidden></p>
+    <button id="enviar" type="button" class="principal">Pedir análise</button>
+    <p class="apoio">Você pode fechar esta tela: o resultado fica em “Meus pedidos”. Nada é enviado ao advogado nem protocolado, e cada pedido fica registrado no Drive.</p>
+  </section>
+  <section id="lista" aria-label="Meus pedidos">
+    <h2>Meus pedidos</h2>
+    <p id="carregando" class="vazio">Carregando…</p>
+    <div id="pedidos" style="display:flex;flex-direction:column;gap:14px"></div>
+  </section>
+</main>
+<script>
+(function () {
+  var ETAPAS = ['Cadastro', 'SIGA', 'Protheus', 'PJe', 'Minuta'];
+  var TIPO = { proposta: 'Proposta de acordo', peticao: 'Petição' };
+  var SUB = { suspensao: 'suspensão', extincao: 'extinção', desbloqueio: 'desbloqueio', personalizada: 'personalizada' };
+  var ESCOPO = { executadas: 'Executadas', nao_executadas: 'Não executadas', prescritas: 'Prescritas' };
+  function brl(c) { return (Math.round(Number(c) || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+  function linkGerador(p) { return geradorUrl + (geradorUrl.indexOf('?') >= 0 ? '&' : '?') + 'pedido=' + encodeURIComponent(p.id); }
+  var SELO = { RECEBIDO: ['Recebido', '#E6F1F8', '#10324A'], EM_ANALISE: ['Em análise', '#E6F1F8', '#10324A'],
+    AGUARDANDO_SISTEMA: ['Aguardando sistema', '#FFF4D6', '#5C4300'], PRONTO: ['Pronto', '#D8F0DF', '#12492B'],
+    SEM_PROPOSTA: ['Sem proposta — fale com o Procurador', '#E6E9F2', '#26324D'],
+    ERRO: ['Não concluído', '#FDE3E0', '#6B1B12'] };
+  var tipo = 'proposta', abertos = {}, relogio = null, geradorUrl = '#';
+  function el(tag, classe, texto) { var e = document.createElement(tag); if (classe) e.className = classe; if (texto != null) e.textContent = texto; return e; }
+  function $(id) { return document.getElementById(id); }
+  function hora(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+  function msg(texto, classe) { var m = $('msgForm'); m.hidden = !texto; m.textContent = texto || ''; m.className = 'aviso ' + (classe || ''); }
+  function falha(e) { return (e && e.message ? e.message : String(e)).replace(/^Error:\s*/, ''); }
+
+  function cartao(p) {
+    var c = el('article', 'cartao pedido');
+    var topo = el('div', 'topo');
+    topo.appendChild(el('div', 'quem', 'Inscrição ' + p.inscricao + ' · ' + (TIPO[p.tipo] || p.tipo) + (p.subtipo ? ' de ' + (SUB[p.subtipo] || p.subtipo) : '')));
+    var s = SELO[p.estado] || [p.estado, '#E6F1F8', '#10324A'];
+    var selo = el('span', 'selo', s[0]); selo.style.background = s[1]; selo.style.color = s[2]; topo.appendChild(selo);
+    c.appendChild(topo);
+    c.appendChild(el('div', 'meta', p.id + ' · pedido em ' + hora(p.criadoEm) + (p.ref ? ' · ajuste de ' + p.ref : '')));
+    if (p.tipo === 'proposta' && p.escopo && p.escopo.length) {
+      var chips = el('div', 'chips'); chips.setAttribute('aria-label', 'Níveis analisados');
+      p.escopo.forEach(function (e) { chips.appendChild(el('span', 'chip', ESCOPO[e] || e)); }); c.appendChild(chips);
+    }
+    if (p.subtipo === 'personalizada' && p.observacao) c.appendChild(el('p', 'apoio', 'Petição pedida: ' + p.observacao));
+    // progresso: frase do momento + marcas [siga:dispensado] [protheus:dispensado] gravadas pela analise
+    var marcas = {}; var frase = String(p.progresso || '').replace(/\[(\w+):(\w+)\]/g, function (_, k, v) { marcas[k.toLowerCase()] = v.toLowerCase(); return ''; }).trim();
+    var ol = el('ol', 'etapas'); ol.setAttribute('aria-label', 'Andamento');
+    ETAPAS.forEach(function (nome, i) {
+      var disp = marcas[nome.toLowerCase()] === 'dispensado';
+      var li = el('li', disp ? 'dispensada' : (i < p.etapa ? 'feita' : (i === p.etapa && p.estado === 'AGUARDANDO_SISTEMA' ? 'parada' : '')));
+      var barra = el('i'); barra.setAttribute('aria-hidden', 'true'); li.appendChild(barra); li.appendChild(el('span', null, nome + (disp ? ' (dispensado)' : ''))); ol.appendChild(li);
+    });
+    c.appendChild(ol);
+    if (['RECEBIDO', 'EM_ANALISE', 'AGUARDANDO_SISTEMA'].indexOf(p.estado) >= 0) {
+      var min = Math.max(0, Math.round((Date.now() - new Date(p.criadoEm).getTime()) / 60000));
+      if (!frase) frase = p.estado === 'RECEBIDO' ? 'Pedido recebido. O computador é avisado em até 1 minuto; se houver outra análise em curso, este espera a vez.'
+        : p.estado === 'EM_ANALISE' ? 'Análise iniciada.' : 'Esperando um sistema voltar; o pedido continua sozinho.';
+      var ag = el('p', 'agora'); ag.setAttribute('role', 'status');
+      ag.appendChild(el('b', null, 'Agora: ')); ag.appendChild(document.createTextNode(frase + ' '));
+      ag.appendChild(document.createTextNode('· pedido há ' + (isNaN(min) ? '?' : min) + ' min' + (p.estado === 'AGUARDANDO_SISTEMA' ? '' : ' · costuma levar cerca de 5 min')));
+      c.appendChild(ag);
+    }
+    if (p.resumo) c.appendChild(el('p', 'aviso ' + (p.estado === 'PRONTO' ? 'ok' : p.estado === 'ERRO' ? 'erro' : 'espera'), p.resumo));
+    if (p.decisoes) c.appendChild(el('p', 'apoio', 'Para o Procurador decidir: ' + p.decisoes));
+    if (p.aceite) c.appendChild(el('p', 'aviso ok', 'Aceite registrado: ' + p.aceite));
+    else if (p.tipo === 'proposta' && p.estado === 'PRONTO') c.appendChild(el('p', 'apoio', 'Quando o advogado aceitar, registre a opção escolhida: o Gerador abre já preenchido.'));
+    if (p.estado === 'PRONTO' || p.temMinuta || p.temCruzamento) {
+      var acoes = el('div', 'acoes');
+      var area = el('div'); area.style.display = 'none';
+      function mostrar(qual, copiar) {
+        return function () {
+          var b = this; b.disabled = true;
+          google.script.run.withSuccessHandler(function (r) {
+            b.disabled = false; area.textContent = ''; area.style.display = 'block'; abertos[p.id] = qual;
+            var t = el('textarea', 'texto'); t.readOnly = true; t.value = r.texto; t.setAttribute('aria-label', qual === 'minuta' ? 'Minuta' : 'Cruzamento das fontes'); area.appendChild(t);
+            if (copiar) { t.select(); var feito = false; try { feito = document.execCommand('copy'); } catch (e) {}
+              area.appendChild(el('p', 'aviso ' + (feito ? 'ok' : 'espera'), feito ? 'Minuta copiada.' : 'Selecione o texto e copie com Ctrl+C.'));
+              google.script.run.registrarAcao(p.id, 'copiou_minuta'); }
+          }).withFailureHandler(function (e) { b.disabled = false; area.style.display = 'block'; area.textContent = ''; area.appendChild(el('p', 'aviso erro', falha(e))); }).abrirTexto(p.id, qual);
+        };
+      }
+      if (p.temMinuta) { var b1 = el('button', 'botao forte', 'Copiar minuta'); b1.type = 'button'; b1.onclick = mostrar('minuta', true); acoes.appendChild(b1); }
+      if (p.temCruzamento) { var b2 = el('button', 'botao', 'Ver cruzamento'); b2.type = 'button'; b2.onclick = mostrar('cruzamento', false); acoes.appendChild(b2); }
+      if (p.estado === 'PRONTO') {
+        var b3 = el('button', 'botao', 'Pedir ajuste'); b3.type = 'button';
+        b3.onclick = function () {
+          area.textContent = ''; area.style.display = 'block';
+          var lab = el('label', null, 'O que precisa mudar?'); var t = el('textarea', 'campo'); t.rows = 3; t.maxLength = 1000; t.id = 'aj-' + p.id; lab.htmlFor = t.id;
+          var ok = el('button', 'botao forte', 'Enviar ajuste'); ok.type = 'button'; ok.style.marginTop = '10px';
+          ok.onclick = function () { ok.disabled = true;
+            google.script.run.withSuccessHandler(desenhar).withFailureHandler(function (e) { ok.disabled = false; area.appendChild(el('p', 'aviso erro', falha(e))); }).pedirAjuste(p.id, t.value); };
+          area.appendChild(lab); area.appendChild(t); area.appendChild(ok); t.focus();
+        };
+        acoes.appendChild(b3);
+        if (p.tipo === 'proposta') {
+          var b4 = el('button', 'botao' + (p.aceite ? '' : ' forte'), p.aceite ? 'Alterar aceite' : 'Registrar aceite'); b4.type = 'button';
+          b4.onclick = function () { painelAceite(p, area, b4); };
+          acoes.appendChild(b4);
+          if (p.aceite) {
+            var a = el('a', 'botao forte', 'Redigir acordo no Gerador'); a.href = linkGerador(p); a.rel = 'noopener';
+            a.onclick = function () { google.script.run.registrarAcao(p.id, 'abriu_gerador'); }; acoes.appendChild(a);
+          }
+        } else {
+          var a2 = el('a', 'botao forte', 'Emitir petição no Gerador'); a2.href = linkGerador(p); a2.rel = 'noopener';
+          a2.onclick = function () { google.script.run.registrarAcao(p.id, 'abriu_gerador_peticao'); }; acoes.appendChild(a2);
+        }
+      }
+      c.appendChild(acoes); c.appendChild(area);
+    }
+    return c;
+  }
+
+  // Aceite: uma opcao por execucao, lida do opcoes.json gravado pela analise, e a data da 1a parcela.
+  function painelAceite(p, area, botao) {
+    botao.disabled = true; area.textContent = ''; area.style.display = 'block';
+    area.appendChild(el('p', 'apoio', 'Carregando as opções da proposta…'));
+    google.script.run.withSuccessHandler(function (r) {
+      botao.disabled = false; area.textContent = '';
+      var painel = el('div', 'painel'); painel.setAttribute('role', 'group'); painel.setAttribute('aria-label', 'Registrar aceite');
+      var anterior = r.aceite || { escolhas: [] };
+      r.blocos.forEach(function (b) {
+        var fs = el('fieldset'); fs.style.border = '0'; fs.style.padding = '0'; fs.style.margin = '0';
+        fs.appendChild(el('legend', 'rotulo', 'Execução ' + b.processo + ' (' + b.exercicios + ')'));
+        var antes = (anterior.escolhas || []).find(function (x) { return Number(x.indice) === Number(b.indice); });
+        b.opcoes.forEach(function (o, i) {
+          var lab = el('label', 'opcao'); var rd = document.createElement('input'); rd.type = 'radio'; rd.name = 'op-' + p.id + '-' + b.indice; rd.value = o.id;
+          rd.checked = antes ? antes.opcao.id === o.id : false;
+          var txt = el('div'); txt.appendChild(el('b', null, o.rotulo + ' — ' + brl(o.total_com_taxas)));
+          txt.appendChild(el('span', null, 'Anuidades ' + brl(o.total) + (o.parcelas > 1 ? ' em ' + o.parcelas + 'x de cerca de ' + brl(o.valores_parcelas[o.valores_parcelas.length - 1]) : ' à vista') +
+            ' · honorários ' + brl(o.honorarios) + ' e custas ' + brl(o.custas) + ' à parte' + (o.condicao ? ' · ' + o.condicao : '')));
+          lab.appendChild(rd); lab.appendChild(txt); fs.appendChild(lab);
+        });
+        painel.appendChild(fs);
+      });
+      var rot = el('label', null, 'Vencimento da 1ª parcela'); var dt = document.createElement('input'); dt.type = 'date'; dt.className = 'campo';
+      dt.id = 'venc-' + p.id; rot.htmlFor = dt.id; dt.min = r.hoje; dt.value = anterior.vencimento || '';
+      painel.appendChild(rot); painel.appendChild(dt);
+      var erro = el('p', 'aviso erro'); erro.hidden = true;
+      var ok = el('button', 'botao forte', 'Confirmar aceite'); ok.type = 'button';
+      ok.onclick = function () {
+        var escolhas = r.blocos.map(function (b) { var m = painel.querySelector('input[name="op-' + p.id + '-' + b.indice + '"]:checked'); return { indice: b.indice, opcao: m ? m.value : '' }; });
+        ok.disabled = true; erro.hidden = true;
+        google.script.run.withSuccessHandler(function (lista) { if (document.activeElement) document.activeElement.blur(); desenhar(lista); })
+          .withFailureHandler(function (e) { ok.disabled = false; erro.hidden = false; erro.textContent = falha(e); })
+          .registrarAceite(p.id, escolhas, dt.value);
+      };
+      painel.appendChild(erro); painel.appendChild(ok); area.appendChild(painel);
+      var primeiro = painel.querySelector('input'); if (primeiro) primeiro.focus();
+    }).withFailureHandler(function (e) { botao.disabled = false; area.textContent = ''; area.appendChild(el('p', 'aviso erro', falha(e))); }).opcoesDoPedido(p.id);
+  }
+
+  function desenhar(pedidos) {
+    $('carregando').hidden = true;
+    var foco = document.activeElement && document.activeElement.closest ? document.activeElement.closest('#pedidos') : null;
+    if (foco) { agendar(pedidos); return; }   // nao redesenha enquanto a pessoa esta usando um cartao
+    var caixa = $('pedidos'); caixa.textContent = '';
+    if (!pedidos.length) caixa.appendChild(el('p', 'vazio', 'Nenhum pedido ainda. O primeiro aparece aqui assim que você pedir.'));
+    pedidos.forEach(function (p) { caixa.appendChild(cartao(p)); });
+    agendar(pedidos);
+  }
+  function agendar(pedidos) {
+    clearTimeout(relogio);
+    var andando = pedidos.some(function (p) { return ['RECEBIDO', 'EM_ANALISE', 'AGUARDANDO_SISTEMA'].indexOf(p.estado) >= 0; });
+    relogio = setTimeout(atualizar, andando ? 12000 : 60000);
+  }
+  function atualizar() { google.script.run.withSuccessHandler(desenhar).withFailureHandler(function () { relogio = setTimeout(atualizar, 30000); }).listarPedidos(); }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.tipo'), function (b) {
+    b.onclick = function () { tipo = b.getAttribute('data-tipo');
+      Array.prototype.forEach.call(document.querySelectorAll('.tipo'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      $('blocoSubtipo').hidden = tipo !== 'peticao'; $('blocoEscopo').hidden = tipo === 'peticao'; rotularObs(); };
+  });
+  function rotularObs() {
+    var pers = tipo === 'peticao' && $('subtipo').value === 'personalizada';
+    $('rotuloObs').innerHTML = pers ? 'Descreva a petição e o pedido <span style="font-weight:400;color:#6B1B12">(obrigatório)</span>'
+      : 'Observação <span style="font-weight:400;color:#40596B">(opcional)</span>';
+    $('obs').placeholder = pers ? 'Ex.: juntada do comprovante de pagamento da 3ª parcela e pedido de manutenção da suspensão…'
+      : 'O que o advogado pediu, valor que ele diz estar bloqueado, forma de pagamento…';
+  }
+  $('subtipo').addEventListener('change', rotularObs);
+  function escopoMarcado() { return Array.prototype.map.call(document.querySelectorAll('input[name=escopo]:checked'), function (x) { return x.value; }); }
+  $('enviar').onclick = function () {
+    var b = $('enviar'), insc = $('inscricao').value.trim();
+    if (!insc) { msg('Informe a inscrição.', 'erro'); $('inscricao').focus(); return; }
+    if (tipo === 'proposta' && !escopoMarcado().length) { msg('Marque ao menos um nível de análise.', 'erro'); return; }
+    if (tipo === 'peticao' && $('subtipo').value === 'personalizada' && $('obs').value.trim().length < 20) {
+      msg('Descreva a petição e o pedido (pelo menos 20 caracteres).', 'erro'); $('obs').focus(); return; }
+    b.disabled = true; b.textContent = 'Registrando…'; msg('');
+    google.script.run.withSuccessHandler(function (pedidos) {
+      b.disabled = false; b.textContent = 'Pedir análise'; $('inscricao').value = ''; $('obs').value = '';
+      msg('Pedido registrado. Acompanhe ao lado.', 'ok'); if (document.activeElement) document.activeElement.blur(); desenhar(pedidos);
+    }).withFailureHandler(function (e) { b.disabled = false; b.textContent = 'Pedir análise'; msg(falha(e), 'erro'); })
+      .criarPedido({ inscricao: insc, tipo: tipo, subtipo: tipo === 'peticao' ? $('subtipo').value : '', observacao: $('obs').value,
+        escopo: tipo === 'proposta' ? escopoMarcado() : ['executadas'] });
+  };
+  $('inscricao').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('enviar').click(); });
+  google.script.run.withSuccessHandler(function (d) {
+    $('quem').textContent = d.usuario.nome; geradorUrl = d.geradorUrl; $('linkGerador').href = d.geradorUrl; desenhar(d.pedidos);
+  }).withFailureHandler(function (e) { $('carregando').textContent = 'Não foi possível carregar: ' + falha(e); }).iniciar();
+})();
+</script>
+</body>
+</html>

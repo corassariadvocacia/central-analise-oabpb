@@ -1,0 +1,16 @@
+node_modules/
+dist/
+*.bak*
+_bak*/
+.clasprc.json
+.env
+*.log
+__pycache__/
+dados/
+autos/
+_envio/
+_gauntlet/
+casos/
+data/
+*.plugin
+*.zip
