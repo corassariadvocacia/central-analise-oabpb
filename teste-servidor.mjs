@@ -8,14 +8,16 @@ const aba = (n) => ({ getDataRange: () => ({ getValues: () => abas[n] }), getLas
 const arquivoMock = (chave) => ({ getBlob: () => ({ getDataAsString: () => arquivos[chave] }), setContent: (t) => { arquivos[chave] = t; } });
 const pastaMock = (pid) => ({ getId: () => pid, createFile: (n, t) => { arquivos[pid + '/' + n] = t; },
   getFilesByName: (n) => { let dado = arquivos[pid + '/' + n] !== undefined; return { hasNext: () => dado, next: () => { dado = false; return arquivoMock(pid + '/' + n); } }; } });
-const ctx = { console, Session: { getActiveUser: () => ({ getEmail: () => conta }) },
+let ultimaPagina = ''; const props = {}; let listaQuebrada = false;
+const ctx = { console, PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
+  ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/X/exec' }) }, Session: { getActiveUser: () => ({ getEmail: () => conta }) },
   CacheService: { getUserCache: () => ({ get: (k) => cache[conta + k] || null, put: (k, v) => { cache[conta + k] = v; } }) },
-  SpreadsheetApp: { openById: () => ({ getSheetByName: (n) => abas[n] ? aba(n) : null }) },
+  SpreadsheetApp: { openById: (id) => { if (listaQuebrada && id === '1xiktyzuA2CsKuPExFOa8pNioaz0yF9VplWd9nAIqiPk') throw new Error('Exception: You do not have permission'); return { getSheetByName: (n) => abas[n] ? aba(n) : null }; } },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   Utilities: { formatDate: (d, tz, f) => f === 'yyyy-MM-dd' ? '2026-11-28' : '20261128' }, MimeType: { PLAIN_TEXT: 'text/plain' },
   DriveApp: { getFolderById: (pid) => ({ ...pastaMock(pid), createFolder: (nome) => pastaMock('pasta-' + nome) }),
     getFileById: (id) => ({ getBlob: () => ({ getDataAsString: () => arquivos[id] }) }) },
-  HtmlService: { createHtmlOutput: () => ({ setTitle: () => 'RESTRITO' }), createHtmlOutputFromFile: () => ({ setTitle: () => ({ addMetaTag: () => 'APP' }) }) } };
+  HtmlService: { createHtmlOutput: (h) => { ultimaPagina = h; return { setTitle: () => ({ addMetaTag: () => 'RESTRITO' }) }; }, createHtmlOutputFromFile: () => ({ setTitle: () => ({ addMetaTag: () => 'APP' }) }) } };
 vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('./Code.js', import.meta.url), 'utf8'), ctx);
 const r = (f, ...a) => vm.runInContext(f, ctx)(...a);
 assert.equal(r('doGet'), 'APP');
@@ -38,11 +40,11 @@ assert.throws(() => r('registrarAcao', 'P-20261128-001', 'apagar'), /desconhecid
 l = r('pedirAjuste', 'P-20261128-001', 'trocar para 12 parcelas'); assert.equal(l[0].ref, 'P-20261128-001');
 conta = 'carla@x.com'; assert.equal(r('listarPedidos').length, 0); assert.throws(() => r('abrirTexto', 'P-20261128-001', 'minuta'), /não encontrado/);
 conta = 'adm@x.com'; assert.equal(r('listarPedidos').length, 4);
-conta = 'fora@x.com'; assert.throws(() => r('listarPedidos'), /ACESSO_RESTRITO/); assert.equal(r('doGet'), 'RESTRITO');
-conta = ''; assert.throws(() => r('iniciar'), /ACESSO_RESTRITO/);
+conta = 'fora@x.com'; assert.throws(() => r('listarPedidos'), /ACESSO_FORA_DA_LISTA/); assert.equal(r('doGet'), 'RESTRITO');
+conta = ''; assert.throws(() => r('iniciar'), /ACESSO_SEM_CONTA/);
 conta = 'edna@x.com'; for (let i = 10; i < 13; i++) r('criarPedido', { inscricao: String(i), tipo: 'proposta' });
 assert.throws(() => r('criarPedido', { inscricao: '99', tipo: 'proposta' }), /em andamento/);
-const ev = abas.Eventos.slice(1).map((e) => e[3]); assert.deepEqual([...new Set(ev)].sort(), ['abriu_minuta', 'copiou_minuta', 'criou_pedido', 'pediu_ajuste']);
+const ev = abas.Eventos.slice(1).map((e) => e[3]); assert.deepEqual([...new Set(ev)].sort(), ['abriu_minuta', 'acesso_negado', 'copiou_minuta', 'criou_pedido', 'pediu_ajuste']);
 assert.ok(!abas.Pedidos.some((x) => String(x[6]).startsWith('=H') && false));
 
 // ---- 1.2.0: cabecalho, escopo, personalizada e aceite
@@ -85,4 +87,21 @@ assert.throws(() => r('opcoesDoPedido', idP), /pendência/);
 conta = 'edna@x.com'; assert.throws(() => r('registrarAceite', idP, ambas, '2026-12-05'), /não encontrado/);
 const ev2 = abas.Eventos.slice(1).map((e) => e[3]);
 assert.ok(ev2.includes('registrou_aceite'));
+
+// --- acesso 1.2.1 (30/11/2026) ---
+abas.UsuariosAutorizados.push(['maria.teste@gmail.com', 'Maria', 'autorizador', 'sim']);
+conta = 'mariateste@gmail.com'; assert.equal(r('doGet'), 'APP', 'Gmail sem pontos deve entrar');
+conta = 'Maria.Teste+jur@GMAIL.com'; assert.equal(r('doGet'), 'APP', 'Gmail com maiúsculas e +sufixo deve entrar');
+conta = 'outra@gmail.com'; assert.equal(r('doGet'), 'RESTRITO');
+assert.ok(ultimaPagina.includes('outra@gmail.com') && ultimaPagina.includes('ACESSO_FORA_DA_LISTA'), 'página mostra conta e motivo');
+assert.ok(ultimaPagina.includes('AccountChooser'), 'página oferece trocar de conta');
+assert.ok(abas.Eventos.some((e) => e[3] === 'acesso_negado' && String(e[1]) === 'outra@gmail.com'), 'negação registrada');
+conta = ''; assert.equal(r('doGet'), 'RESTRITO'); assert.ok(ultimaPagina.includes('ACESSO_SEM_CONTA'));
+conta = 'fora@x.com'; assert.equal(r('doGet'), 'RESTRITO', 'inativo continua barrado');
+assert.ok(props.AUTORIZADOS_ESPELHO && props.AUTORIZADOS_ESPELHO.includes('mariateste@gmail.com'), 'espelho gravado');
+listaQuebrada = true; conta = 'carla@x.com'; for (const k of Object.keys(cache)) delete cache[k];
+assert.equal(r('doGet'), 'APP', 'com a lista ilegível vale o espelho');
+props.AUTORIZADOS_ESPELHO = undefined; delete props.AUTORIZADOS_ESPELHO; for (const k of Object.keys(cache)) delete cache[k];
+assert.equal(r('doGet'), 'RESTRITO'); assert.ok(ultimaPagina.includes('ACESSO_LISTA_ILEGIVEL') && !ultimaPagina.includes('não está na lista'), 'falha técnica não vira "fora da lista"');
+listaQuebrada = false;
 console.log('TESTES-OK eventos=' + ev2.length, 'obs gravada:', JSON.stringify(abas.Pedidos[1][6]));

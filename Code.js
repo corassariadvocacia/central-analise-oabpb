@@ -3,7 +3,7 @@
 // Tudo fica no Drive: o registro (planilha "Central de Analise - Registro") e uma pasta por pedido.
 // Quem analisa e uma tarefa do Claude na conta do Procurador; este app so registra pedidos e mostra resultados.
 // Nao envia nada a advogado, nao protocola e nao chama servico externo.
-const VERSAO = '1.2.0';
+const VERSAO = '1.2.1';
 const REGISTRO_ID = '1Kz398xWNu96Wkovz3Hm7X7rLwL5AmWafuNJlkfdkzqs';
 const BASE_GERADOR_ID = '1xiktyzuA2CsKuPExFOa8pNioaz0yF9VplWd9nAIqiPk';
 const PASTA_PEDIDOS_ID = '1b6fi5TvZzxQSHfvj0p4qAFBW8sOS9hbJ';
@@ -24,39 +24,88 @@ const TETO_ABERTOS = 6;         // pedidos em aberto por pessoa
 const TETO_TEXTO = 200000;
 
 function doGet() {
-  try {
-    usuario_();
-  } catch (erro) {
-    return HtmlService.createHtmlOutput('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Acesso restrito</title></head>' +
-      '<body style="font-family:system-ui,sans-serif;padding:2rem;max-width:40rem"><h1>Acesso restrito</h1>' +
-      '<p>Esta conta não está autorizada a usar a Central de Análise.</p><p>Procure o Procurador para ser incluída na lista do Gerador de Acordos.</p></body></html>')
-      .setTitle('Acesso restrito');
-  }
+  let u = null, falha = null;
+  try { u = usuario_(); } catch (erro) { falha = erro; }
+  if (!u) return paginaAcesso_(falha);
   return HtmlService.createHtmlOutputFromFile('Index').setTitle('Central de Análise OAB/PB ' + VERSAO)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-// Mesma lista de autorizados do Gerador de Acordos (aba UsuariosAutorizados): uma fonte so.
+// Gmail ignora pontos e o sufixo +algo no nome da conta: carla.rahyanne4@ e carlarahyanne4@ são a mesma pessoa.
+function normalizarConta_(email) {
+  let e = String(email || '').trim().toLowerCase();
+  const m = e.match(/^([^@]+)@(gmail\.com|googlemail\.com)$/);
+  if (m) e = m[1].split('+')[0].replace(/\./g, '') + '@gmail.com';
+  return e;
+}
+
+function escapar_(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+// Página de acesso negado que diz a causa real e qual conta o Google entregou (antes, qualquer falha virava "não autorizada").
+function paginaAcesso_(falha) {
+  const codigo = String((falha && falha.message) || 'ACESSO_ERRO');
+  let conta = '';
+  try { conta = String(Session.getActiveUser().getEmail() || ''); } catch (e) { conta = ''; }
+  let url = '';
+  try { url = ScriptApp.getService().getUrl(); } catch (e) { url = ''; }
+  const trocar = 'https://accounts.google.com/AccountChooser?continue=' + encodeURIComponent(url);
+  let causa;
+  if (codigo === 'ACESSO_SEM_CONTA') {
+    causa = '<p>O Google não informou qual conta está usando a Central. Isso costuma acontecer quando o navegador está com <b>mais de uma conta Google aberta</b>.</p>';
+  } else if (codigo === 'ACESSO_FORA_DA_LISTA') {
+    causa = '<p>A conta <b>' + escapar_(conta) + '</b> não está na lista de pessoas autorizadas.</p>' +
+      '<p>Se você usa outra conta para o Jurídico (a mesma do Gerador de Acordos), entre com ela. Com várias contas abertas no navegador, o Google pode ter escolhido a conta errada.</p>';
+  } else {
+    causa = '<p>Não foi possível conferir o acesso agora (' + escapar_(codigo) + '). Tente de novo em instantes.</p>';
+  }
+  try { evento_(conta || '(sem conta)', '', 'acesso_negado', codigo + (falha && falha.detalhe ? ' · ' + falha.detalhe : '')); } catch (e) { /* registro é o melhor esforço */ }
+  return HtmlService.createHtmlOutput('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Acesso restrito</title></head>' +
+    '<body style="font-family:system-ui,sans-serif;padding:2rem;max-width:40rem;line-height:1.5"><h1>Acesso restrito</h1>' + causa +
+    '<p><b>O que fazer:</b> clique em <a href="' + escapar_(trocar) + '" target="_top">entrar com a conta certa</a>, ou abra a Central numa janela anônima e entre só com a conta do Jurídico.</p>' +
+    '<p>Se ainda assim não abrir, mande ao Procurador um print desta tela.</p>' +
+    '<p style="color:#666;font-size:.85rem">Conta detectada: ' + escapar_(conta || '(nenhuma)') + ' · motivo: ' + escapar_(codigo) + ' · Central ' + VERSAO + '</p></body></html>')
+    .setTitle('Acesso restrito').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// Lista de autorizados do Gerador de Acordos (aba UsuariosAutorizados): uma fonte só.
+// Espelho nas propriedades do script: se a leitura da lista falhar, vale a última lista lida com sucesso.
+function autorizados_() {
+  let props = null;
+  try { props = PropertiesService.getScriptProperties(); } catch (e) { props = null; }
+  try {
+    const linhas = SpreadsheetApp.openById(BASE_GERADOR_ID).getSheetByName('UsuariosAutorizados').getDataRange().getValues();
+    const cab = linhas[0].map((c) => String(c).trim().toLowerCase());
+    const iEmail = cab.indexOf('email'), iNome = cab.indexOf('nome'), iPapel = cab.indexOf('papel'), iAtivo = cab.indexOf('ativo');
+    const lista = linhas.slice(1).filter((l) => String(l[iEmail]).trim()).map((l) => ({
+      chave: normalizarConta_(l[iEmail]), nome: String(l[iNome] || '').trim(),
+      papel: String(l[iPapel] || '').trim().toLowerCase(), ativo: String(l[iAtivo] || '').trim().toLowerCase() !== 'nao' }));
+    const json = JSON.stringify(lista);
+    try { if (props && props.getProperty('AUTORIZADOS_ESPELHO') !== json) props.setProperty('AUTORIZADOS_ESPELHO', json); } catch (e) { /* espelho é o melhor esforço */ }
+    return lista;
+  } catch (erro) {
+    const espelho = props ? props.getProperty('AUTORIZADOS_ESPELHO') : null;
+    if (espelho) return JSON.parse(espelho);
+    const e = new Error('ACESSO_LISTA_ILEGIVEL'); e.detalhe = String(erro && erro.message || erro).slice(0, 200); throw e;
+  }
+}
+
 function usuario_() {
-  const conta = String(Session.getActiveUser().getEmail() || '').toLowerCase();
-  if (!conta) throw new Error('ACESSO_RESTRITO');
+  const email = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
+  if (!email) throw new Error('ACESSO_SEM_CONTA');
+  const chave = normalizarConta_(email);
   const cache = CacheService.getUserCache();
   const guardado = cache.get('usuario');
   if (guardado) {
     const u = JSON.parse(guardado);
-    if (u.email === conta) return u;
+    if (u.chave === chave) return u;
   }
-  const linhas = SpreadsheetApp.openById(BASE_GERADOR_ID).getSheetByName('UsuariosAutorizados').getDataRange().getValues();
-  const cab = linhas[0].map(String);
-  const iEmail = cab.indexOf('email'), iNome = cab.indexOf('nome'), iPapel = cab.indexOf('papel'), iAtivo = cab.indexOf('ativo');
-  for (let i = 1; i < linhas.length; i++) {
-    if (String(linhas[i][iEmail]).toLowerCase() === conta && String(linhas[i][iAtivo]).toLowerCase() !== 'nao') {
-      const u = { email: conta, nome: String(linhas[i][iNome] || conta), papel: String(linhas[i][iPapel]).toLowerCase() };
-      cache.put('usuario', JSON.stringify(u), 300);
-      return u;
-    }
-  }
-  throw new Error('ACESSO_RESTRITO');
+  const achado = autorizados_().find((a) => a.chave === chave && a.ativo);
+  if (!achado) throw new Error('ACESSO_FORA_DA_LISTA');
+  const u = { email: email, chave: chave, nome: achado.nome || email, papel: achado.papel };
+  cache.put('usuario', JSON.stringify(u), 300);
+  return u;
 }
 
 function aba_(nome) {
@@ -96,7 +145,7 @@ function lerPedidos_() {
 function visiveis_(usuario) {
   const todos = lerPedidos_();
   const ve = usuario.papel === 'administrador' || usuario.papel === 'autorizador';
-  return todos.filter((p) => ve || String(p.solicitante).toLowerCase() === usuario.email);
+  return todos.filter((p) => ve || normalizarConta_(p.solicitante) === usuario.chave);
 }
 
 function paraTela_(p) {
@@ -146,7 +195,7 @@ function criarPedido(dados) {
   try {
     garantirCabecalho_();
     const todos = lerPedidos_();
-    const meus = todos.filter((p) => String(p.solicitante).toLowerCase() === usuario.email);
+    const meus = todos.filter((p) => normalizarConta_(p.solicitante) === usuario.chave);
     const horaAtras = Date.now() - 3600000;
     if (meus.filter((p) => new Date(p.criado_em).getTime() > horaAtras).length >= TETO_POR_HORA) {
       throw new Error('Limite de ' + TETO_POR_HORA + ' pedidos por hora atingido. Tente mais tarde.');
