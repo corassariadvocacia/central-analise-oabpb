@@ -41,6 +41,8 @@ FERRAMENTAS = [
     "mcp__claude_ai_Google_Sheets", "mcp__claude_ai_Google_Drive",
     "Read", "Glob", "Grep", "Write",
     "Bash(node:*)", "Bash(date:*)", "PowerShell(Get-Date:*)",
+    # 30/11/2026: o Claude Code 2.1 usa a ferramenta PowerShell no Windows; o motor (node) pedia aprovacao e parava o pedido.
+    "PowerShell(node:*)", "PowerShell(Get-Content:*)", "PowerShell(Test-Path:*)",
 ]
 NEGADAS = ["mcp__ponte-corassari", "Edit", "Bash(rm:*)", "Bash(del:*)", "Bash(rmdir:*)", "WebFetch", "WebSearch"]
 
