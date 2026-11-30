@@ -3,7 +3,7 @@
 // Tudo fica no Drive: o registro (planilha "Central de Analise - Registro") e uma pasta por pedido.
 // Quem analisa e uma tarefa do Claude na conta do Procurador; este app so registra pedidos e mostra resultados.
 // Nao envia nada a advogado, nao protocola e nao chama servico externo.
-const VERSAO = '1.2.2';
+const VERSAO = '1.2.3';
 const REGISTRO_ID = '1Kz398xWNu96Wkovz3Hm7X7rLwL5AmWafuNJlkfdkzqs';
 const BASE_GERADOR_ID = '1xiktyzuA2CsKuPExFOa8pNioaz0yF9VplWd9nAIqiPk';
 const PASTA_PEDIDOS_ID = '1b6fi5TvZzxQSHfvj0p4qAFBW8sOS9hbJ';

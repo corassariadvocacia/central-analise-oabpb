@@ -271,6 +271,7 @@ label,.rotulo{font-weight:600;font-size:15px;display:block;margin-bottom:8px}
     $('rotuloObs').innerHTML = pers ? 'Descreva a petição e o pedido <span style="font-weight:400;color:#6B1B12">(obrigatório)</span>'
       : 'Observação <span style="font-weight:400;color:#40596B">(opcional)</span>';
     $('obs').placeholder = pers ? 'Ex.: juntada do comprovante de pagamento da 3ª parcela e pedido de manutenção da suspensão…'
+      : tipo === 'peticao' ? 'O que foi pago: ex.: cartão em 18x aprovado; boleto único pago; parcelas 1 e 2 pagas (acordo no cartão pede extinção)'
       : 'O que o advogado pediu, valor que ele diz estar bloqueado, forma de pagamento…';
   }
   $('subtipo').addEventListener('change', rotularObs);
