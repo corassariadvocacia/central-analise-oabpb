@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cronometro  # noqa: E402
 
-VERSAO = "1.0.6"
+VERSAO = "1.0.7"
 RAIZ = Path(__file__).resolve().parent
 FILA = Path(r"G:\Meu Drive\PROFISSIONAL\OAB-PROCURADOR\SOLUCOES-AUTOMACOES\CENTRAL-ANALISE-FILA")
 TRATADOS = FILA / "tratados"
@@ -52,6 +52,13 @@ FERRAMENTAS = [
     "PowerShell(py -I C:\\dev\\central-analise-vigia\\localizar_execucao.py:*)", "Bash(py -I C:/dev/central-analise-vigia/localizar_execucao.py:*)",
     # 30/11/2026 (1.0.6): OCR local das paginas sem texto dos autos e leitura conferida da CDA (decisao do titular)
     "PowerShell(py -I C:\\dev\\central-analise-vigia\\ocr_autos.py:*)", "Bash(py -I C:/dev/central-analise-vigia/ocr_autos.py:*)",
+    # 30/11/2026 (1.0.7): o modelo chama pelo Bash com barra invertida; sem estas formas os scripts eram negados (P-20261130-009)
+    "Bash(py -I C:\\dev\\central-analise-vigia\\localizar_execucao.py:*)", "Bash(py -I C:\\\\dev\\\\central-analise-vigia\\\\localizar_execucao.py:*)",
+    "Bash(py -I C:\\dev\\central-analise-vigia\\ocr_autos.py:*)", "Bash(py -I C:\\\\dev\\\\central-analise-vigia\\\\ocr_autos.py:*)",
+    # caminho entre aspas simples ou duplas (forma medida no teste_permissoes.py)
+    "Bash(py -I 'C:\\dev\\central-analise-vigia\\localizar_execucao.py':*)", "Bash(py -I \"C:\\dev\\central-analise-vigia\\localizar_execucao.py\":*)",
+    "Bash(py -I 'C:\\dev\\central-analise-vigia\\ocr_autos.py':*)", "Bash(py -I \"C:\\dev\\central-analise-vigia\\ocr_autos.py\":*)",
+    "Bash(py -I 'C:\\dev\\central-analise-vigia\\ocr_autos.py')", "Bash(py -I 'C:\\dev\\central-analise-vigia\\localizar_execucao.py')",
 ]
 NEGADAS = ["mcp__ponte-corassari", "Edit", "Bash(rm:*)", "Bash(del:*)", "Bash(rmdir:*)", "WebFetch", "WebSearch"]
 
