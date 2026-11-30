@@ -15,14 +15,19 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cronometro  # noqa: E402
 
 VERSAO = "1.0.4"
 RAIZ = Path(__file__).resolve().parent
 FILA = Path(r"G:\Meu Drive\PROFISSIONAL\OAB-PROCURADOR\SOLUCOES-AUTOMACOES\CENTRAL-ANALISE-FILA")
 TRATADOS = FILA / "tratados"
+PEDIDOS_LOCAL = Path(r"G:\.shortcut-targets-by-id\1q4n3NTnepeb2dIHSHzh8ygc9E9OAC-1w\ACORDOS 2026\_CENTRAL-ANALISE\pedidos")
 DADOS = RAIZ / "data"
 LOG = DADOS / "vigia.log"
 ESTADO = DADOS / "estado.json"
@@ -32,7 +37,7 @@ RE_AVISO = re.compile(r"^P-\d{8}-\d{3}\.txt$")
 
 INTERVALO_S = 15
 TEMPO_MAX_S = 50 * 60          # mata a rodada que passar disso
-JANELA_TAREFA = range(4, 13)   # minutos :04-:12 das horas uteis = rodada da tarefa agendada; espera
+JANELA_TAREFA = range(0)    # 30/11/2026: a tarefa de cada hora so vigia a fila; nao analisa mais   # minutos :04-:12 das horas uteis = rodada da tarefa agendada; espera
 TETO_HORA = 6                  # rodadas por hora
 FALHAS_PARA_PAUSA = 3
 PAUSA_S = 30 * 60
@@ -114,22 +119,45 @@ def rodar(pedido):
     s = sentinela()
     prompt = (RAIZ / "prompt.txt").read_text(encoding="utf-8") + f"\nPedido a tratar primeiro: {pedido}\n" + \
         f"\nSENTINELA DO CADASTRO (rodada pelo vigia agora): {json.dumps(s, ensure_ascii=False)}\n"
+    # 30/11/2026: stream-json carimbado na chegada = cronometro deterministico (cronometro.py); o modelo nao marca horario.
     cmd = [str(CLAUDE), "-p", "--model", "claude-sonnet-5-5", "--effort", "medium", "--mcp-config", str(MCP),
-           "--allowedTools", *FERRAMENTAS, "--disallowedTools", *NEGADAS, "--output-format", "text"]
-    saida = DADOS / "rodadas" / f"{pedido}-{agora().strftime('%Y%m%d-%H%M%S')}.txt"
+           "--allowedTools", *FERRAMENTAS, "--disallowedTools", *NEGADAS, "--output-format", "stream-json", "--verbose"]
+    carimbo = agora().strftime('%Y%m%d-%H%M%S')
+    saida = DADOS / "rodadas" / f"{pedido}-{carimbo}.txt"
+    bruto = DADOS / "rodadas" / f"{pedido}-{carimbo}.jsonl"
     saida.parent.mkdir(parents=True, exist_ok=True)
-    with saida.open("w", encoding="utf-8") as f:
+    cron = cronometro.Cronometro()
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL")}
+    codigo = None
+    with bruto.open("w", encoding="utf-8") as fb:
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                encoding="utf-8", errors="replace", cwd=str(RAIZ), creationflags=0x08000000, env=env)
+        relogio = threading.Timer(TEMPO_MAX_S, proc.kill)
+        relogio.start()
         try:
-            # 1.0.4 (28/11/2026): chave de API no ambiente do Windows faz o Claude Code ignorar o login do claude.ai e
-            # DESLIGA os conectores Google (Sheets/Drive). O vigia roda sempre com o login da conta, sem essas variaveis.
-            env = {k: v for k, v in os.environ.items()
-                   if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL")}
-            p = subprocess.run(cmd, input=prompt, stdout=f, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                               cwd=str(RAIZ), timeout=TEMPO_MAX_S, creationflags=0x08000000, env=env)
-            codigo = p.returncode
-        except subprocess.TimeoutExpired:
+            proc.stdin.write(prompt)
+            proc.stdin.close()
+            for linha in proc.stdout:
+                fb.write(f"{time.time():.3f}\t{linha}")
+                cron.linha(linha)
+            codigo = proc.wait()
+        finally:
+            vencido = not relogio.is_alive() and codigo not in (0,)
+            relogio.cancel()
+        if vencido and codigo != 0:
             codigo = "timeout"
-    fim = saida.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-1:] or [""]
+    saida.write_text(cron.resultado or "(sem resultado final)", encoding="utf-8")
+    r = cron.resumo()
+    (DADOS / "tempos").mkdir(exist_ok=True)
+    (DADOS / "tempos" / f"{pedido}-{carimbo}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+    log(f"tempos {pedido} {cronometro.linha_log(r)}")
+    try:
+        destino = cronometro.anexar_ao_cruzamento(PEDIDOS_LOCAL, pedido, r)
+    except Exception as ex:  # noqa: BLE001
+        destino = f"erro {type(ex).__name__}: {ex}"
+    log(f"tempos {pedido} cruzamento={destino}")
+    fim = (cron.resultado or "").strip().splitlines()[-1:] or [""]
     return codigo, fim[0][:200], saida
 
 
