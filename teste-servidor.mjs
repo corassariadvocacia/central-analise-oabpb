@@ -25,6 +25,13 @@ let l = r('criarPedido', { inscricao: '90.001', tipo: 'proposta', observacao: '=
 assert.equal(l[0].id, 'P-20261128-001'); assert.equal(l[0].inscricao, '90001'); assert.equal(l[0].estado, 'RECEBIDO');
 assert.ok(arquivos['pasta-P-20261128-001 insc 90001/pedido.json'].includes('edna@x.com'));
 assert.throws(() => r('criarPedido', { inscricao: '90001', tipo: 'proposta' }), /igual em andamento/);
+// 1.2.2: mesma inscrição no mesmo dia (tipo diferente, não em andamento igual) -> aviso REPETIDO_HOJE; confirmado, registra
+assert.throws(() => r('criarPedido', { inscricao: '90001', tipo: 'peticao', subtipo: 'extincao' }), (e) => {
+  const lista = JSON.parse(String(e.message).replace(/^REPETIDO_HOJE:/, '')); assert.equal(lista[0].id, 'P-20261128-001'); assert.equal(lista[0].visivel, true); return true; });
+const nAntes = abas.Pedidos.length;
+r('criarPedido', { inscricao: '90001', tipo: 'peticao', subtipo: 'extincao', confirmarRepeticao: true });
+assert.equal(abas.Pedidos.length, nAntes + 1); assert.ok(abas.Eventos.some((e) => e.join('|').includes('confirmou_repeticao')));
+abas.Pedidos.pop(); abas.Eventos = abas.Eventos.filter((e) => !e.join('|').includes('P-20261128-002'));
 assert.throws(() => r('criarPedido', { inscricao: 'abc', tipo: 'proposta' }), /inscrição/);
 assert.throws(() => r('criarPedido', { inscricao: '1', tipo: 'peticao' }), /Qual|qual/);
 assert.throws(() => r('criarPedido', { inscricao: '2', tipo: 'proposta', observacao: 'cpf 123.456.789-09' }), /CPF/);

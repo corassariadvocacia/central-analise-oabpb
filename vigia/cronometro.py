@@ -45,6 +45,8 @@ class Cronometro:
         self.abertas: dict[str, tuple[float, str]] = {}
         self.etapas: dict[str, dict] = {}
         self.resultado = ""
+        self.escreveu_cruzamento = False   # 1.0.5: tempos so vao para o cruzamento que ESTA rodada gravou
+        self.ignorados = 0                 # 1.0.5: eventos fora do formato (ex.: tool_progress com message texto)
 
     def linha(self, texto: str) -> None:
         agora = time.time()
@@ -52,15 +54,26 @@ class Cronometro:
             ev = json.loads(texto)
         except (json.JSONDecodeError, TypeError):
             return
+        if not isinstance(ev, dict):
+            self.ignorados += 1
+            return
         if ev.get("type") == "result":
             self.resultado = str(ev.get("result") or "")
             return
-        msg = ev.get("message") or {}
-        for item in msg.get("content") or []:
+        msg = ev.get("message")
+        # 30/11/2026 12h01: evento tool_progress trouxe "message" em texto e derrubou o vigia (AttributeError)
+        if not isinstance(msg, dict) or not isinstance(msg.get("content"), list):
+            if msg is not None:
+                self.ignorados += 1
+            return
+        for item in msg["content"]:
             if not isinstance(item, dict):
                 continue
             if item.get("type") == "tool_use":
-                self.abertas[item.get("id")] = (agora, etapa(item.get("name", ""), item.get("input")))
+                et = etapa(item.get("name", ""), item.get("input"))
+                self.abertas[item.get("id")] = (agora, et)
+                if et == "drive" and "cruzamento.md" in json.dumps(item.get("input"), ensure_ascii=False):
+                    self.escreveu_cruzamento = True
             elif item.get("type") == "tool_result" and item.get("tool_use_id") in self.abertas:
                 ini, et = self.abertas.pop(item["tool_use_id"])
                 d = self.etapas.setdefault(et, {"inicio": ini, "fim": agora, "segundos": 0.0, "chamadas": 0})

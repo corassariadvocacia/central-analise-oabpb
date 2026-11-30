@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cronometro  # noqa: E402
 
-VERSAO = "1.0.4"
+VERSAO = "1.0.5"
 RAIZ = Path(__file__).resolve().parent
 FILA = Path(r"G:\Meu Drive\PROFISSIONAL\OAB-PROCURADOR\SOLUCOES-AUTOMACOES\CENTRAL-ANALISE-FILA")
 TRATADOS = FILA / "tratados"
@@ -48,6 +48,8 @@ FERRAMENTAS = [
     "Bash(node:*)", "Bash(date:*)", "PowerShell(Get-Date:*)",
     # 30/11/2026: o Claude Code 2.1 usa a ferramenta PowerShell no Windows; o motor (node) pedia aprovacao e parava o pedido.
     "PowerShell(node:*)", "PowerShell(Get-Content:*)", "PowerShell(Test-Path:*)",
+    # 30/11/2026 (1.0.5): lista de execucoes da JFPB por script, sem IA (decisao do titular)
+    "PowerShell(py -I C:\\dev\\central-analise-vigia\\localizar_execucao.py:*)", "Bash(py -I C:/dev/central-analise-vigia/localizar_execucao.py:*)",
 ]
 NEGADAS = ["mcp__ponte-corassari", "Edit", "Bash(rm:*)", "Bash(del:*)", "Bash(rmdir:*)", "WebFetch", "WebSearch"]
 
@@ -140,11 +142,22 @@ def rodar(pedido):
             proc.stdin.close()
             for linha in proc.stdout:
                 fb.write(f"{time.time():.3f}\t{linha}")
-                cron.linha(linha)
+                try:
+                    cron.linha(linha)
+                except Exception as ex:  # noqa: BLE001  1.0.5: o cronometro nunca derruba a rodada
+                    cron.ignorados += 1
+                    log(f"cronometro ignorou evento {pedido}: {type(ex).__name__}: {ex}")
             codigo = proc.wait()
         finally:
             vencido = not relogio.is_alive() and codigo not in (0,)
             relogio.cancel()
+            # 1.0.5: se o vigia sair deste bloco com a analise viva, encerra-a (sem rodada solta e sem colisao)
+            if proc.poll() is None:
+                proc.kill()
+                log(f"rodada {pedido} encerrada pelo vigia (saida anormal do laco)")
+                codigo = codigo if codigo is not None else "encerrada"
+            if codigo is None:
+                codigo = proc.returncode
         if vencido and codigo != 0:
             codigo = "timeout"
     saida.write_text(cron.resultado or "(sem resultado final)", encoding="utf-8")
@@ -152,10 +165,15 @@ def rodar(pedido):
     (DADOS / "tempos").mkdir(exist_ok=True)
     (DADOS / "tempos" / f"{pedido}-{carimbo}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
     log(f"tempos {pedido} {cronometro.linha_log(r)}")
-    try:
-        destino = cronometro.anexar_ao_cruzamento(PEDIDOS_LOCAL, pedido, r)
-    except Exception as ex:  # noqa: BLE001
-        destino = f"erro {type(ex).__name__}: {ex}"
+    if cron.ignorados:
+        log(f"tempos {pedido} eventos_ignorados={cron.ignorados}")
+    if not cron.escreveu_cruzamento:
+        destino = "nao_anexado (esta rodada nao gravou o cruzamento)"
+    else:
+        try:
+            destino = cronometro.anexar_ao_cruzamento(PEDIDOS_LOCAL, pedido, r)
+        except Exception as ex:  # noqa: BLE001
+            destino = f"erro {type(ex).__name__}: {ex}"
     log(f"tempos {pedido} cruzamento={destino}")
     fim = (cron.resultado or "").strip().splitlines()[-1:] or [""]
     return codigo, fim[0][:200], saida
@@ -182,7 +200,11 @@ def ciclo(e):
         espera = -1
     log(f"inicio {pedido} espera_desde_aviso={espera}s")
     t0 = time.time()
-    codigo, fim, saida = rodar(pedido)
+    try:
+        codigo, fim, saida = rodar(pedido)
+    except Exception as ex:  # noqa: BLE001  1.0.5: falha do vigia fecha o aviso; nunca relanca o pedido sozinho
+        codigo, fim, saida = "erro_vigia", f"{type(ex).__name__}: {ex}", DADOS / "rodadas" / f"{pedido}-erro.txt"
+
     ok = codigo == 0 and "SEM_CONECTOR_GOOGLE" not in fim
     mover_tratado(aviso, "ok" if ok else "falha")
     log(f"fim {pedido} codigo={codigo} duracao={int(time.time() - t0)}s ultima_linha={fim!r} saida={saida.name}")

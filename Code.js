@@ -3,7 +3,7 @@
 // Tudo fica no Drive: o registro (planilha "Central de Analise - Registro") e uma pasta por pedido.
 // Quem analisa e uma tarefa do Claude na conta do Procurador; este app so registra pedidos e mostra resultados.
 // Nao envia nada a advogado, nao protocola e nao chama servico externo.
-const VERSAO = '1.2.1';
+const VERSAO = '1.2.2';
 const REGISTRO_ID = '1Kz398xWNu96Wkovz3Hm7X7rLwL5AmWafuNJlkfdkzqs';
 const BASE_GERADOR_ID = '1xiktyzuA2CsKuPExFOa8pNioaz0yF9VplWd9nAIqiPk';
 const PASTA_PEDIDOS_ID = '1b6fi5TvZzxQSHfvj0p4qAFBW8sOS9hbJ';
@@ -208,6 +208,13 @@ function criarPedido(dados) {
     if (repetido) throw new Error('Já existe um pedido igual em andamento (' + repetido.id + ').');
     const agora = new Date();
     const dia = Utilities.formatDate(agora, 'America/Fortaleza', 'yyyyMMdd');
+    // 1.2.2 (30/11/2026, decisão do titular): mesma inscrição já pedida hoje -> avisa e deixa a estagiária decidir.
+    const hojeMesma = d.ref ? [] : todos.filter((p) => String(p.id).indexOf('P-' + dia + '-') === 0 && String(p.inscricao) === d.inscricao);
+    if (hojeMesma.length && !(dados && dados.confirmarRepeticao === true)) {
+      const ve = usuario.papel === 'administrador' || usuario.papel === 'autorizador';
+      throw new Error('REPETIDO_HOJE:' + JSON.stringify(hojeMesma.map((p) => ({ id: String(p.id), estado: String(p.estado),
+        tipo: String(p.tipo), visivel: ve || normalizarConta_(p.solicitante) === usuario.chave }))));
+    }
     const doDia = todos.filter((p) => String(p.id).indexOf('P-' + dia + '-') === 0).length;
     const id = 'P-' + dia + '-' + ('00' + (doDia + 1)).slice(-3);
     const pasta = DriveApp.getFolderById(PASTA_PEDIDOS_ID).createFolder(id + ' insc ' + d.inscricao);
@@ -218,6 +225,7 @@ function criarPedido(dados) {
       'RECEBIDO', 0, agora, '', pasta.getId(), '', '', d.ref, '', 0, '', '', d.escopo, '']);
     evento_(usuario.email, id, d.ref ? 'pediu_ajuste' : 'criou_pedido', d.tipo + (d.subtipo ? '/' + d.subtipo : '') +
       ' insc ' + d.inscricao + ' escopo ' + d.escopo);
+    if (hojeMesma.length) evento_(usuario.email, id, 'confirmou_repeticao', 'já pedida hoje: ' + hojeMesma.map((p) => p.id).join(', '));
     return listarPedidos();
   } finally {
     trava.releaseLock();

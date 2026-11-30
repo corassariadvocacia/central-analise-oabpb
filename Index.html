@@ -251,7 +251,7 @@ label,.rotulo{font-weight:600;font-size:15px;display:block;margin-bottom:8px}
     if (foco) { agendar(pedidos); return; }   // nao redesenha enquanto a pessoa esta usando um cartao
     var caixa = $('pedidos'); caixa.textContent = '';
     if (!pedidos.length) caixa.appendChild(el('p', 'vazio', 'Nenhum pedido ainda. O primeiro aparece aqui assim que você pedir.'));
-    pedidos.forEach(function (p) { caixa.appendChild(cartao(p)); });
+    pedidos.forEach(function (p) { var k = cartao(p); k.id = 'cartao-' + p.id; caixa.appendChild(k); });
     agendar(pedidos);
   }
   function agendar(pedidos) {
@@ -281,14 +281,33 @@ label,.rotulo{font-weight:600;font-size:15px;display:block;margin-bottom:8px}
     if (tipo === 'proposta' && !escopoMarcado().length) { msg('Marque ao menos um nível de análise.', 'erro'); return; }
     if (tipo === 'peticao' && $('subtipo').value === 'personalizada' && $('obs').value.trim().length < 20) {
       msg('Descreva a petição e o pedido (pelo menos 20 caracteres).', 'erro'); $('obs').focus(); return; }
-    b.disabled = true; b.textContent = 'Registrando…'; msg('');
+    enviarPedido({ inscricao: insc, tipo: tipo, subtipo: tipo === 'peticao' ? $('subtipo').value : '', observacao: $('obs').value,
+      escopo: tipo === 'proposta' ? escopoMarcado() : ['executadas'] });
+  };
+  var NOME_ESTADO = { RECEBIDO: 'recebido', EM_ANALISE: 'em análise', AGUARDANDO_SISTEMA: 'aguardando sistema', PRONTO: 'pronto',
+    SEM_PROPOSTA: 'sem proposta', ERRO: 'com erro' };
+  function enviarPedido(dados) {
+    var b = $('enviar'); b.disabled = true; b.textContent = 'Registrando…'; msg('');
     google.script.run.withSuccessHandler(function (pedidos) {
       b.disabled = false; b.textContent = 'Pedir análise'; $('inscricao').value = ''; $('obs').value = '';
       msg('Pedido registrado. Acompanhe ao lado.', 'ok'); if (document.activeElement) document.activeElement.blur(); desenhar(pedidos);
-    }).withFailureHandler(function (e) { b.disabled = false; b.textContent = 'Pedir análise'; msg(falha(e), 'erro'); })
-      .criarPedido({ inscricao: insc, tipo: tipo, subtipo: tipo === 'peticao' ? $('subtipo').value : '', observacao: $('obs').value,
-        escopo: tipo === 'proposta' ? escopoMarcado() : ['executadas'] });
-  };
+    }).withFailureHandler(function (e) {
+      b.disabled = false; b.textContent = 'Pedir análise'; var t = falha(e);
+      if (t.indexOf('REPETIDO_HOJE:') === 0) { avisoRepetido(JSON.parse(t.slice(14)), dados); return; }
+      msg(t, 'erro');
+    }).criarPedido(dados);
+  }
+  // 1.2.2: inscrição já pedida hoje -> mostra as análises do dia e deixa a estagiária decidir.
+  function avisoRepetido(lista, dados) {
+    var m = $('msgForm'); m.hidden = false; m.className = 'aviso espera'; m.textContent = '';
+    m.appendChild(el('span', null, 'A inscrição ' + dados.inscricao + ' já foi pedida hoje: ' + lista.map(function (p) {
+      return p.id + ' (' + (NOME_ESTADO[p.estado] || p.estado) + ')'; }).join(', ') + '. Veja a análise antes de pedir de novo. '));
+    var alvo = lista.filter(function (p) { return p.visivel && $('cartao-' + p.id); })[0];
+    if (alvo) { var ver = el('button', 'botao', 'Ver análise ' + alvo.id); ver.type = 'button'; ver.style.margin = '8px 8px 0 0';
+      ver.onclick = function () { var c = $('cartao-' + alvo.id); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.focus && c.focus(); }; m.appendChild(ver); }
+    var mesmo = el('button', 'botao', 'Pedir mesmo assim'); mesmo.type = 'button'; mesmo.style.marginTop = '8px';
+    mesmo.onclick = function () { dados.confirmarRepeticao = true; enviarPedido(dados); }; m.appendChild(mesmo);
+  }
   $('inscricao').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('enviar').click(); });
   google.script.run.withSuccessHandler(function (d) {
     $('quem').textContent = d.usuario.nome; geradorUrl = d.geradorUrl; $('linkGerador').href = d.geradorUrl; desenhar(d.pedidos);
