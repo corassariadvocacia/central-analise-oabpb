@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cronometro  # noqa: E402
 
-VERSAO = "1.0.7"
+VERSAO = "1.0.8"
 RAIZ = Path(__file__).resolve().parent
 FILA = Path(r"G:\Meu Drive\PROFISSIONAL\OAB-PROCURADOR\SOLUCOES-AUTOMACOES\CENTRAL-ANALISE-FILA")
 TRATADOS = FILA / "tratados"
@@ -59,6 +59,9 @@ FERRAMENTAS = [
     "Bash(py -I 'C:\\dev\\central-analise-vigia\\localizar_execucao.py':*)", "Bash(py -I \"C:\\dev\\central-analise-vigia\\localizar_execucao.py\":*)",
     "Bash(py -I 'C:\\dev\\central-analise-vigia\\ocr_autos.py':*)", "Bash(py -I \"C:\\dev\\central-analise-vigia\\ocr_autos.py\":*)",
     "Bash(py -I 'C:\\dev\\central-analise-vigia\\ocr_autos.py')", "Bash(py -I 'C:\\dev\\central-analise-vigia\\localizar_execucao.py')",
+    # 01/12/2026 (1.0.8): barra normal entre aspas (forma usada pelo robo no P-20261201-008); o roteiro passa a usar C:/dev/...
+    "Bash(py -I \"C:/dev/central-analise-vigia/localizar_execucao.py\":*)", "Bash(py -I 'C:/dev/central-analise-vigia/localizar_execucao.py':*)",
+    "Bash(py -I \"C:/dev/central-analise-vigia/ocr_autos.py\":*)", "Bash(py -I 'C:/dev/central-analise-vigia/ocr_autos.py':*)",
 ]
 NEGADAS = ["mcp__ponte-corassari", "Edit", "Bash(rm:*)", "Bash(del:*)", "Bash(rmdir:*)", "WebFetch", "WebSearch"]
 
@@ -126,10 +129,30 @@ def sentinela():
     return r
 
 
+PRE_LEITURA = [r"C:\dev\edge-hub\.venv\Scripts\python.exe", str(RAIZ / "pre_leitura.py")]
+
+
+def pre_leitura(pedido):
+    """1.0.8 (01/12/2026, decisao do titular): o vigia le o Cadastro e a lista JFPB antes de chamar o robo."""
+    t0 = time.time()
+    try:
+        p = subprocess.run([*PRE_LEITURA, pedido], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=180, creationflags=0x08000000)
+        linha = (p.stdout or "").strip().splitlines()[-1:] or [""]
+        r = json.loads(linha[0]) if linha[0].startswith("{") else {"estado": "FALHOU", "detalhe": (p.stderr or "")[-300:]}
+    except Exception as ex:  # noqa: BLE001  nunca bloqueia o pedido
+        r = {"estado": "FALHOU", "detalhe": f"{type(ex).__name__}: {ex}"}
+    lj = r.get("lista_jfpb") or {}
+    log(f"pre_leitura {pedido} {r.get('estado')} lista={lj.get('estado')} em {round(time.time() - t0, 1)} s")
+    return r
+
+
 def rodar(pedido):
     s = sentinela()
+    pre = pre_leitura(pedido)
     prompt = (RAIZ / "prompt.txt").read_text(encoding="utf-8") + f"\nPedido a tratar primeiro: {pedido}\n" + \
-        f"\nSENTINELA DO CADASTRO (rodada pelo vigia agora): {json.dumps(s, ensure_ascii=False)}\n"
+        f"\nSENTINELA DO CADASTRO (rodada pelo vigia agora): {json.dumps(s, ensure_ascii=False)}\n" + \
+        f"\nPRE-LEITURA DO VIGIA (Cadastro e lista JFPB lidos agora, por script): {json.dumps(pre, ensure_ascii=False)}\n"
     # 30/11/2026: stream-json carimbado na chegada = cronometro deterministico (cronometro.py); o modelo nao marca horario.
     cmd = [str(CLAUDE), "-p", "--model", "claude-sonnet-5-5", "--effort", "medium", "--mcp-config", str(MCP),
            "--allowedTools", *FERRAMENTAS, "--disallowedTools", *NEGADAS, "--output-format", "stream-json", "--verbose"]

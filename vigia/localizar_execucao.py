@@ -12,6 +12,10 @@ def norm(s):
     return re.sub(r"[^A-Z ]", " ", re.sub(r"\s+", " ", s)).split()
 def chave(s): return [t for t in norm(s) if t not in LIGA and len(t) > 1]
 def main():
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")  # 01/12/2026: -I ignora PYTHONIOENCODING; saida sempre UTF-8
+    except Exception:
+        pass
     if len(sys.argv) < 2 or len(chave(sys.argv[1])) < 2:
         print(json.dumps({"estado": "NOME_INSUFICIENTE", "orientacao": "informe o nome completo (2 ou mais palavras)"})); return 2
     listas = sorted(PASTA.glob("EXECUCOES-ANUIDADES-JFPB-*.xlsx"))

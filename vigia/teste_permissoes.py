@@ -5,9 +5,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vigia  # noqa: E402
 
-PEDIDO = ("Use a ferramenta Bash (nao a PowerShell) e rode exatamente, com barras invertidas: "
-          "py -I C:\\dev\\central-analise-vigia\\localizar_execucao.py \"ABELARDO JOSE DA SILVA JUNIOR\" ; "
-          "depois, tambem pelo Bash: py -I C:\\dev\\central-analise-vigia\\ocr_autos.py . "
+PEDIDO = ("Use a ferramenta Bash (nao a PowerShell), um comando por chamada, e rode exatamente: "
+          "py -I \"C:/dev/central-analise-vigia/localizar_execucao.py\" \"ABELARDO JOSE DA SILVA JUNIOR\" ; "
+          "depois, tambem pelo Bash: py -I C:/dev/central-analise-vigia/ocr_autos.py . "
           "Responda so com as palavras ESTADO=<estado do primeiro JSON> e USO=<sim se o segundo imprimiu 'Uso:'>.")
 cmd = [str(vigia.CLAUDE), "-p", PEDIDO, "--allowedTools", *vigia.FERRAMENTAS, "--disallowedTools", *vigia.NEGADAS,
        "--output-format", "json", "--model", "haiku"]
