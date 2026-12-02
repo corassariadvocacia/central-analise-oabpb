@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cronometro  # noqa: E402
 
-VERSAO = "1.0.9"  # 02/12/2026: pre_autos.py adianta os autos do PJe em segundo plano (titular)
+VERSAO = "1.1.0"  # 02/12/2026: pre_autos (1.0.9); remessas + PJe por CPF na pre-leitura e conferencia de horarios
 RAIZ = Path(__file__).resolve().parent
 FILA = Path(r"G:\Meu Drive\PROFISSIONAL\OAB-PROCURADOR\SOLUCOES-AUTOMACOES\CENTRAL-ANALISE-FILA")
 TRATADOS = FILA / "tratados"
@@ -60,7 +60,7 @@ FERRAMENTAS = [
     "Bash(py -I 'C:\\dev\\central-analise-vigia\\ocr_autos.py':*)", "Bash(py -I \"C:\\dev\\central-analise-vigia\\ocr_autos.py\":*)",
     "Bash(py -I 'C:\\dev\\central-analise-vigia\\ocr_autos.py')", "Bash(py -I 'C:\\dev\\central-analise-vigia\\localizar_execucao.py')",
     # 01/12/2026 (1.0.8): barra normal entre aspas (forma usada pelo robo no P-20261201-008); o roteiro passa a usar C:/dev/...
-    "Bash(py -I \"C:/dev/central-analise-vigia/localizar_execucao.py\":*)", "Bash(py -I 'C:/dev/central-analise-vigia/localizar_execucao.py':*)",
+    "Bash(py -I \"C:/dev/central-analise-vigia/localizar_execucao.py\":*)", "Bash(py -I C:/dev/central-analise-vigia/localizar_remessas.py:*)", "Bash(py -I \"C:/dev/central-analise-vigia/localizar_remessas.py\":*)", "PowerShell(py -I C:/dev/central-analise-vigia/localizar_remessas.py:*)", "Bash(py -I 'C:/dev/central-analise-vigia/localizar_execucao.py':*)",
     "Bash(py -I \"C:/dev/central-analise-vigia/ocr_autos.py\":*)", "Bash(py -I 'C:/dev/central-analise-vigia/ocr_autos.py':*)",
 ]
 NEGADAS = ["mcp__ponte-corassari", "Edit", "Bash(rm:*)", "Bash(del:*)", "Bash(rmdir:*)", "WebFetch", "WebSearch"]
@@ -137,7 +137,7 @@ def pre_leitura(pedido):
     t0 = time.time()
     try:
         p = subprocess.run([*PRE_LEITURA, pedido], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=180, creationflags=0x08000000)
+                           timeout=300, creationflags=0x08000000)
         linha = (p.stdout or "").strip().splitlines()[-1:] or [""]
         r = json.loads(linha[0]) if linha[0].startswith("{") else {"estado": "FALHOU", "detalhe": (p.stderr or "")[-300:]}
     except Exception as ex:  # noqa: BLE001  nunca bloqueia o pedido
@@ -160,6 +160,9 @@ def pre_autos(pedido, pre):
             n = str(a.get("processo") or "").strip()
             if a.get("coincidencia") == "exato" and n and n not in nums:
                 nums.append(n)
+        for n in (((pre or {}).get("pje_cpf") or {}).get("execucoes_oab") or []):   # 1.1.0: achadas pelo CPF
+            if n and n not in nums:
+                nums.append(n)
         if not nums:
             return []
         subprocess.Popen([*PRE_AUTOS, pedido, *nums[:4]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -171,7 +174,21 @@ def pre_autos(pedido, pre):
         return []
 
 
+TRAVA_LISTA = DADOS / "lista-jfpb.trava"   # 1.1.0: atualizar_lista_jfpb.py usa o PJe da ponte; a rodada espera
+
+
+def esperar_lista(pedido):
+    t0 = time.time()
+    avisou = False
+    while TRAVA_LISTA.exists() and time.time() - TRAVA_LISTA.stat().st_mtime < 40 * 60 and time.time() - t0 < 40 * 60:
+        if not avisou:
+            log(f"rodada {pedido} aguardando a atualizacao da lista JFPB terminar")
+            avisou = True
+        time.sleep(15)
+
+
 def rodar(pedido):
+    esperar_lista(pedido)
     s = sentinela()
     pre = pre_leitura(pedido)
     adiantados = pre_autos(pedido, pre)
@@ -182,7 +199,8 @@ def rodar(pedido):
                    "a chamada espera e devolve tudo do cache.\n")
     prompt = (RAIZ / "prompt.txt").read_text(encoding="utf-8") + f"\nPedido a tratar primeiro: {pedido}\n" + \
         f"\nSENTINELA DO CADASTRO (rodada pelo vigia agora): {json.dumps(s, ensure_ascii=False)}\n" + \
-        f"\nPRE-LEITURA DO VIGIA (Cadastro e lista JFPB lidos agora, por script): {json.dumps(pre, ensure_ascii=False)}\n" + \
+        f"\nPRE-LEITURA DO VIGIA (Cadastro, lista JFPB, remessas da OAB/PB e PJe pelo CPF, lidos agora por script): " \
+        f"{json.dumps(pre, ensure_ascii=False)}\n" + \
         aviso_autos
     # 30/11/2026: stream-json carimbado na chegada = cronometro deterministico (cronometro.py); o modelo nao marca horario.
     cmd = [str(CLAUDE), "-p", "--model", "claude-sonnet-5-5", "--effort", "medium", "--mcp-config", str(MCP),

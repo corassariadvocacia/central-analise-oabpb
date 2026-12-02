@@ -11,7 +11,7 @@ input,textarea,select{font:inherit}
 input:focus,textarea:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid #FFC94D;outline-offset:2px}
 header{background:#0067A8;padding:14px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .marca{display:flex;gap:12px;align-items:center}
-.selo-oab{background:#fff;color:#0067A8;font-weight:800;font-size:14px;padding:6px 10px;border-radius:6px}
+.logo{display:block;flex:none;border-radius:11px;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .titulo{color:#fff;font-weight:700;font-size:20px;line-height:1.2}
 .sub{color:#E3F1FA;font-size:13px}
 .nav a{display:inline-block;background:#fff;color:#10324A;text-decoration:none;border-radius:8px;padding:12px 18px;font-weight:600}
@@ -67,7 +67,7 @@ label,.rotulo{font-weight:600;font-size:15px;display:block;margin-bottom:8px}
 </head>
 <body>
 <header>
-  <div class="marca"><span class="selo-oab">OAB</span><div><div class="titulo">Central de Análise</div><div class="sub">Seccional Paraíba · <span id="quem"></span></div></div></div>
+  <div class="marca"><svg class="logo" viewBox="0 0 48 48" width="46" height="46" role="img" aria-label="Glória OAB"><rect width="48" height="48" rx="11" fill="#fff"/><path d="M13 8h14l7 7v25a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z" fill="#E3F1FA" stroke="#0067A8" stroke-width="2.2" stroke-linejoin="round"/><path d="M27 8v7h7" fill="none" stroke="#0067A8" stroke-width="2.2" stroke-linejoin="round"/><path d="M16 19h11M16 24h12M16 29h6" stroke="#0067A8" stroke-width="2.2" stroke-linecap="round"/><circle cx="31" cy="31" r="7.5" fill="#fff" stroke="#C9A227" stroke-width="3"/><path d="M27.6 31.2l2.5 2.5 4.6-4.9" fill="none" stroke="#0067A8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M36.6 36.6l5 5" stroke="#C9A227" stroke-width="3.6" stroke-linecap="round"/></svg><div class="titulo">Glória OAB</div></div>
   <nav class="nav"><a id="linkGerador" href="#">Gerador de Acordos</a></nav>
 </header>
 <main>
@@ -311,7 +311,7 @@ label,.rotulo{font-weight:600;font-size:15px;display:block;margin-bottom:8px}
   }
   $('inscricao').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('enviar').click(); });
   google.script.run.withSuccessHandler(function (d) {
-    $('quem').textContent = d.usuario.nome; geradorUrl = d.geradorUrl; $('linkGerador').href = d.geradorUrl; desenhar(d.pedidos);
+    geradorUrl = d.geradorUrl; $('linkGerador').href = d.geradorUrl; desenhar(d.pedidos);
   }).withFailureHandler(function (e) { $('carregando').textContent = 'Não foi possível carregar: ' + falha(e); }).iniciar();
 })();
 </script>

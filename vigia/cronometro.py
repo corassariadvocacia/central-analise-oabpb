@@ -8,9 +8,13 @@ Etapas: pre_voo, cadastro, siga, protheus, gerador, pje, motor, drive (arquivos 
 from __future__ import annotations
 
 import json
+import re
 import time
+from datetime import datetime
 from pathlib import Path
 
+RE_ISO = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?[+-]\d{2}:\d{2}")
+TOLERANCIA_S = 120
 BASE_GERADOR = "1xiktyzuA2CsKuPExFOa8pNioaz0yF9VplWd9nAIqiPk".lower()
 ORDEM = ["pre_voo", "cadastro", "siga", "protheus", "gerador", "pje", "motor", "drive", "outros"]
 
@@ -47,6 +51,8 @@ class Cronometro:
         self.resultado = ""
         self.escreveu_cruzamento = False   # 1.0.5: tempos so vao para o cruzamento que ESTA rodada gravou
         self.ignorados = 0                 # 1.0.5: eventos fora do formato (ex.: tool_progress com message texto)
+        self.horarios_conferidos = 0       # 1.1.0: horarios gravados na planilha conferidos com o carimbo real
+        self.horarios_divergentes: list[dict] = []
 
     def linha(self, texto: str) -> None:
         agora = time.time()
@@ -71,6 +77,7 @@ class Cronometro:
                 continue
             if item.get("type") == "tool_use":
                 et = etapa(item.get("name", ""), item.get("input"))
+                self._conferir_horarios(item, agora)
                 self.abertas[item.get("id")] = (agora, et)
                 if et == "drive" and "cruzamento.md" in json.dumps(item.get("input"), ensure_ascii=False):
                     self.escreveu_cruzamento = True
@@ -81,6 +88,27 @@ class Cronometro:
                 d["fim"] = max(d["fim"], agora)
                 d["segundos"] += agora - ini
                 d["chamadas"] += 1
+
+    def _conferir_horarios(self, item: dict, agora: float) -> None:
+        """1.1.0 (02/12/2026, titular): todo horario ISO que o robo grava na planilha (atualizado_em, Eventos.quando)
+        e comparado com o carimbo real da chamada; diferenca acima de TOLERANCIA_S vira divergencia no cruzamento."""
+        nome = (item.get("name") or "").lower()
+        if "google_sheets" not in nome or not any(k in nome for k in ("update", "append", "batch")):
+            return
+        texto = json.dumps(item.get("input"), ensure_ascii=False)
+        for m in RE_ISO.finditer(texto):
+            try:
+                t = datetime.fromisoformat(m.group(0)).timestamp()
+            except ValueError:
+                continue
+            if t < self.t0 - TOLERANCIA_S:
+                continue  # dado anterior a esta rodada (ex.: criado_em reescrito com a linha): nao foi gerado agora
+            self.horarios_conferidos += 1
+            dif = t - agora
+            if abs(dif) > TOLERANCIA_S:
+                self.horarios_divergentes.append({
+                    "gravado": m.group(0), "real": datetime.fromtimestamp(agora).astimezone().isoformat(timespec="seconds"),
+                    "diferenca_s": round(dif)})
 
     def resumo(self) -> dict:
         total = time.time() - self.t0
@@ -95,7 +123,8 @@ class Cronometro:
             else:
                 linhas.append({"etapa": et, "inicio": "-", "fim": "-", "segundos": 0, "chamadas": 0})
         return {"partida": hora(self.t0), "total": round(total), "chamadas_total": round(soma),
-                "modelo": round(max(total - soma, 0)), "etapas": linhas}
+                "modelo": round(max(total - soma, 0)), "etapas": linhas,
+                "horarios": {"conferidos": self.horarios_conferidos, "divergentes": self.horarios_divergentes}}
 
 
 def markdown(r: dict) -> str:
@@ -110,12 +139,29 @@ def markdown(r: dict) -> str:
     if nao:
         out.append("")
         out.append("Sem chamada nesta rodada (dispensada ou não aplicável): " + ", ".join(nao) + ".")
+    h = r.get("horarios") or {}
+    if h.get("conferidos"):
+        out.append("")
+        div = h.get("divergentes") or []
+        if not div:
+            out.append(f"Horários gravados na planilha: {h['conferidos']} conferidos com o relógio do vigia, todos certos "
+                       f"(tolerância de {TOLERANCIA_S // 60} min).")
+        else:
+            out.append(f"**Horários gravados na planilha que não batem com o relógio do vigia** ({len(div)} de "
+                       f"{h['conferidos']}; tolerância de {TOLERANCIA_S // 60} min) — vale o horário real:")
+            out.append("")
+            out.append("| gravado pelo robô | horário real da gravação | diferença (s) |")
+            out.append("|---|---|---|")
+            for d in div:
+                out.append(f"| {d['gravado']} | {d['real']} | {d['diferenca_s']} |")
     return "\n".join(out) + "\n"
 
 
 def linha_log(r: dict) -> str:
     partes = [f"{l['etapa']}={l['segundos']}s/{l['chamadas']}" for l in r["etapas"] if l["chamadas"]]
-    return f"partida={r['partida']} " + " ".join(partes) + f" modelo={r['modelo']}s total={r['total']}s"
+    h = r.get("horarios") or {}
+    extra = f" horarios={h.get('conferidos', 0)}/divergentes={len(h.get('divergentes') or [])}"
+    return f"partida={r['partida']} " + " ".join(partes) + f" modelo={r['modelo']}s total={r['total']}s" + extra
 
 
 def anexar_ao_cruzamento(pasta_pedidos: Path, pedido: str, r: dict, espera_s: int = 120) -> str:

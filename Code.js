@@ -3,7 +3,7 @@
 // Tudo fica no Drive: o registro (planilha "Central de Analise - Registro") e uma pasta por pedido.
 // Quem analisa e uma tarefa do Claude na conta do Procurador; este app so registra pedidos e mostra resultados.
 // Nao envia nada a advogado, nao protocola e nao chama servico externo.
-const VERSAO = '1.2.3';
+const VERSAO = '1.2.4';
 const REGISTRO_ID = '1Kz398xWNu96Wkovz3Hm7X7rLwL5AmWafuNJlkfdkzqs';
 const BASE_GERADOR_ID = '1xiktyzuA2CsKuPExFOa8pNioaz0yF9VplWd9nAIqiPk';
 const PASTA_PEDIDOS_ID = '1b6fi5TvZzxQSHfvj0p4qAFBW8sOS9hbJ';
@@ -27,7 +27,7 @@ function doGet() {
   let u = null, falha = null;
   try { u = usuario_(); } catch (erro) { falha = erro; }
   if (!u) return paginaAcesso_(falha);
-  return HtmlService.createHtmlOutputFromFile('Index').setTitle('Central de Análise OAB/PB ' + VERSAO)
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle('Glória OAB')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -65,7 +65,7 @@ function paginaAcesso_(falha) {
     '<body style="font-family:system-ui,sans-serif;padding:2rem;max-width:40rem;line-height:1.5"><h1>Acesso restrito</h1>' + causa +
     '<p><b>O que fazer:</b> clique em <a href="' + escapar_(trocar) + '" target="_top">entrar com a conta certa</a>, ou abra a Central numa janela anônima e entre só com a conta do Jurídico.</p>' +
     '<p>Se ainda assim não abrir, mande ao Procurador um print desta tela.</p>' +
-    '<p style="color:#666;font-size:.85rem">Conta detectada: ' + escapar_(conta || '(nenhuma)') + ' · motivo: ' + escapar_(codigo) + ' · Central ' + VERSAO + '</p></body></html>')
+    '<p style="color:#666;font-size:.85rem">Conta detectada: ' + escapar_(conta || '(nenhuma)') + ' · motivo: ' + escapar_(codigo) + ' · Glória ' + VERSAO + '</p></body></html>')
     .setTitle('Acesso restrito').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 

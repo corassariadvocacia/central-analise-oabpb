@@ -28,7 +28,7 @@ def main() -> int:
     except Exception:
         pass
     pedido = sys.argv[1] if len(sys.argv) > 1 else ""
-    out = {"versao": "1.0.0", "pedido": pedido, "quando": datetime.now().astimezone().isoformat(timespec="seconds")}
+    out = {"versao": "1.1.0", "pedido": pedido, "quando": datetime.now().astimezone().isoformat(timespec="seconds")}
     insc = inscricao_do_pedido(pedido)
     if not insc:
         out["estado"] = "SEM_PEDIDO_LOCAL"
@@ -59,6 +59,20 @@ def main() -> int:
     except Exception as e:  # noqa: BLE001
         out["lista_jfpb"] = {"estado": "ERRO", "erro": f"{type(e).__name__}: {e}"}
         out["estado"] = "LISTA_FALHOU"
+    # 1.1.0 (02/12/2026, titular): remessas da propria OAB/PB (cobrem o que a lista da JFPB ainda nao tem)
+    try:
+        p = subprocess.run(["py", "-I", str(RAIZ / "localizar_remessas.py"), nome, str(insc)], capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=120, creationflags=0x08000000)
+        out["remessas_oab"] = json.loads(p.stdout.strip().splitlines()[-1])
+    except Exception as e:  # noqa: BLE001
+        out["remessas_oab"] = {"estado": "ERRO", "erro": f"{type(e).__name__}: {e}"}
+    # 1.1.0 (02/12/2026, titular): PJe 1G autenticado pelo CPF do advogado como parte (CPF nunca sai do leitor)
+    t1 = time.time()
+    try:
+        out["pje_cpf"] = leitores.pje_por_cpf(Hub(), insc)
+    except Exception as e:  # noqa: BLE001
+        out["pje_cpf"] = {"estado": "ERRO", "erro": f"{type(e).__name__}: {e}"}
+    out["pje_cpf_tempo_s"] = round(time.time() - t1, 1)
     print(json.dumps(out, ensure_ascii=False, default=str))
     return 0
 
