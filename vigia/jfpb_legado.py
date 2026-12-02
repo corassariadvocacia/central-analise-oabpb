@@ -17,6 +17,7 @@ INDICE = PASTA / "JFPB-LEGADO-OAB.json"
 PARCIAL = Path(__file__).resolve().parent / "data" / "jfpb-legado-parcial.json"
 LIGA = {"DE", "DA", "DO", "DAS", "DOS", "E"}
 PAPEIS_OAB = re.compile(r"ORDEM DOS ADVOGADOS", re.I)
+RE_CLASSE_EXEC = re.compile(r"EXECU|CUMPRIMENTO", re.I)   # execucao de titulo, execucao fiscal, embargos a execucao
 
 
 def ambiente():
@@ -61,7 +62,7 @@ def buscar(nome):
     if not INDICE.exists():
         return {"estado": "INDICE_AUSENTE", "orientacao": "rode jfpb_legado.py preparar e colher (CAPTCHA do titular)"}
     d = json.loads(INDICE.read_text(encoding="utf-8"))
-    achados = []
+    achados, outros = [], 0
     for p in d["processos"]:
         for parte in p.get("partes") or []:
             nome_p = re.sub(r"\s+e outros.*$", "", parte.get("nome") or "", flags=re.I)
@@ -72,13 +73,20 @@ def buscar(nome):
                                            (len(set(q) & set(c)) >= max(3, len(q) - 1) and q[0] == c[0]) else None)
             if tipo:
                 oab = [x for x in p.get("partes") or [] if PAPEIS_OAB.search(x.get("nome") or "")]
+                # minimizacao (LGPD): so execucoes de anuidade da OAB/PB e os embargos a elas; dos demais processos
+                # (materia penal, outras partes), so a contagem
+                relevante = RE_CLASSE_EXEC.search(p.get("classe") or "") and any(
+                    (x.get("papel") or "").upper() in ("EXEQUENTE", "EMBARGADO", "EXEQUENTE/AUTOR") for x in oab)
+                if not relevante:
+                    outros += 1
+                    continue
                 achados.append({"processo": p["processo"], "parte": nome_p, "papel": parte.get("papel"),
                                 "coincidencia": tipo, "classe": p.get("classe"), "orgao": p.get("orgao"),
                                 "papel_oab": oab[0].get("papel") if oab else None, "ultimo_evento": p.get("ultimo_evento"),
                                 "assunto": p.get("assunto")})
     return {"estado": "ACHOU" if achados else "NADA_NO_LEGADO", "indice_colhido_em": d.get("colhido_em"),
             "indice_completo": d.get("completo"), "indice_lidos": d.get("lidos"), "nome_consultado": nome,
-            "achados": achados,
+            "achados": achados, "outros_processos_com_o_nome": outros,
             "aviso": "indice do PJe legado da JFPB (consulta publica pelo CNPJ da OAB/PB); execucao = classe de execucao "
                      "com a OAB/PB no papel de exequente"}
 
