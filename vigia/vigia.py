@@ -60,7 +60,7 @@ FERRAMENTAS = [
     "Bash(py -I 'C:\\dev\\central-analise-vigia\\ocr_autos.py':*)", "Bash(py -I \"C:\\dev\\central-analise-vigia\\ocr_autos.py\":*)",
     "Bash(py -I 'C:\\dev\\central-analise-vigia\\ocr_autos.py')", "Bash(py -I 'C:\\dev\\central-analise-vigia\\localizar_execucao.py')",
     # 01/12/2026 (1.0.8): barra normal entre aspas (forma usada pelo robo no P-20261201-008); o roteiro passa a usar C:/dev/...
-    "Bash(py -I \"C:/dev/central-analise-vigia/localizar_execucao.py\":*)", "Bash(py -I C:/dev/central-analise-vigia/localizar_remessas.py:*)", "Bash(py -I \"C:/dev/central-analise-vigia/localizar_remessas.py\":*)", "PowerShell(py -I C:/dev/central-analise-vigia/localizar_remessas.py:*)", "Bash(py -I 'C:/dev/central-analise-vigia/localizar_execucao.py':*)",
+    "Bash(py -I \"C:/dev/central-analise-vigia/localizar_execucao.py\":*)", "Bash(py -I C:/dev/central-analise-vigia/localizar_remessas.py:*)", "Bash(py -I \"C:/dev/central-analise-vigia/localizar_remessas.py\":*)", "PowerShell(py -I C:/dev/central-analise-vigia/localizar_remessas.py:*)", "Bash(py -I C:/dev/central-analise-vigia/jfpb_legado.py buscar:*)", "Bash(py -I \"C:/dev/central-analise-vigia/jfpb_legado.py\" buscar:*)", "Bash(py -I 'C:/dev/central-analise-vigia/localizar_execucao.py':*)",
     "Bash(py -I \"C:/dev/central-analise-vigia/ocr_autos.py\":*)", "Bash(py -I 'C:/dev/central-analise-vigia/ocr_autos.py':*)",
 ]
 NEGADAS = ["mcp__ponte-corassari", "Edit", "Bash(rm:*)", "Bash(del:*)", "Bash(rmdir:*)", "WebFetch", "WebSearch"]

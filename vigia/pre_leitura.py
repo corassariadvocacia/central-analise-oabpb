@@ -28,7 +28,7 @@ def main() -> int:
     except Exception:
         pass
     pedido = sys.argv[1] if len(sys.argv) > 1 else ""
-    out = {"versao": "1.1.0", "pedido": pedido, "quando": datetime.now().astimezone().isoformat(timespec="seconds")}
+    out = {"versao": "1.2.0", "pedido": pedido, "quando": datetime.now().astimezone().isoformat(timespec="seconds")}
     insc = inscricao_do_pedido(pedido)
     if not insc:
         out["estado"] = "SEM_PEDIDO_LOCAL"
@@ -66,6 +66,13 @@ def main() -> int:
         out["remessas_oab"] = json.loads(p.stdout.strip().splitlines()[-1])
     except Exception as e:  # noqa: BLE001
         out["remessas_oab"] = {"estado": "ERRO", "erro": f"{type(e).__name__}: {e}"}
+    # 1.2.0 (02/12/2026, titular): indice local do PJe legado da JFPB (pje.jfpb.jus.br), sem CAPTCHA no pedido
+    try:
+        p = subprocess.run(["py", "-I", str(RAIZ / "jfpb_legado.py"), "buscar", nome], capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=120, creationflags=0x08000000)
+        out["jfpb_legado"] = json.loads(p.stdout.strip().splitlines()[-1])
+    except Exception as e:  # noqa: BLE001
+        out["jfpb_legado"] = {"estado": "ERRO", "erro": f"{type(e).__name__}: {e}"}
     # 1.1.0 (02/12/2026, titular): PJe 1G autenticado pelo CPF do advogado como parte (CPF nunca sai do leitor)
     t1 = time.time()
     try:
