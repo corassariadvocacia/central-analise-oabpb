@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cronometro  # noqa: E402
 
-VERSAO = "1.0.8"
+VERSAO = "1.0.9"  # 02/12/2026: pre_autos.py adianta os autos do PJe em segundo plano (titular)
 RAIZ = Path(__file__).resolve().parent
 FILA = Path(r"G:\Meu Drive\PROFISSIONAL\OAB-PROCURADOR\SOLUCOES-AUTOMACOES\CENTRAL-ANALISE-FILA")
 TRATADOS = FILA / "tratados"
@@ -147,12 +147,43 @@ def pre_leitura(pedido):
     return r
 
 
+PRE_AUTOS = [r"C:\dev\edge-hub\.venv\Scripts\python.exe", str(RAIZ / "pre_autos.py")]
+
+
+def pre_autos(pedido, pre):
+    """1.0.9 (02/12/2026, decisao do titular): baixa e extrai em SEGUNDO PLANO os autos das execucoes da lista JFPB
+    (coincidencia exata), enquanto o robo le os outros sistemas. Nunca bloqueia nem derruba a rodada."""
+    try:
+        achados = ((pre or {}).get("lista_jfpb") or {}).get("achados") or []
+        nums = []
+        for a in achados:
+            n = str(a.get("processo") or "").strip()
+            if a.get("coincidencia") == "exato" and n and n not in nums:
+                nums.append(n)
+        if not nums:
+            return []
+        subprocess.Popen([*PRE_AUTOS, pedido, *nums[:4]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         cwd=str(RAIZ), creationflags=0x08000000)
+        log(f"pre_autos {pedido} iniciado em segundo plano: {', '.join(nums[:4])}")
+        return nums[:4]
+    except Exception as ex:  # noqa: BLE001
+        log(f"pre_autos {pedido} nao iniciou: {type(ex).__name__}: {ex}")
+        return []
+
+
 def rodar(pedido):
     s = sentinela()
     pre = pre_leitura(pedido)
+    adiantados = pre_autos(pedido, pre)
+    aviso_autos = ("" if not adiantados else
+                   f"\nAUTOS ADIANTADOS PELO VIGIA (em segundo plano agora): {', '.join(adiantados)}. Leia PRIMEIRO "
+                   "Cadastro, Protheus, Gerador e SIGA (em chamadas sem o PJe junto); so depois chame "
+                   "hub_pje_autos_texto desses processos, uma chamada por vez: se o download ainda estiver em curso, "
+                   "a chamada espera e devolve tudo do cache.\n")
     prompt = (RAIZ / "prompt.txt").read_text(encoding="utf-8") + f"\nPedido a tratar primeiro: {pedido}\n" + \
         f"\nSENTINELA DO CADASTRO (rodada pelo vigia agora): {json.dumps(s, ensure_ascii=False)}\n" + \
-        f"\nPRE-LEITURA DO VIGIA (Cadastro e lista JFPB lidos agora, por script): {json.dumps(pre, ensure_ascii=False)}\n"
+        f"\nPRE-LEITURA DO VIGIA (Cadastro e lista JFPB lidos agora, por script): {json.dumps(pre, ensure_ascii=False)}\n" + \
+        aviso_autos
     # 30/11/2026: stream-json carimbado na chegada = cronometro deterministico (cronometro.py); o modelo nao marca horario.
     cmd = [str(CLAUDE), "-p", "--model", "claude-sonnet-5-5", "--effort", "medium", "--mcp-config", str(MCP),
            "--allowedTools", *FERRAMENTAS, "--disallowedTools", *NEGADAS, "--output-format", "stream-json", "--verbose"]
